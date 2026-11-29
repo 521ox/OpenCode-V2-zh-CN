@@ -267,7 +267,6 @@ export default {
   "miniCli.backgroundWait_other": "正在等待 {{count}} 个后台任务",
   "miniCli.retrying": "正在重试（第 {{attempt}} 次）：{{message}}",
   "miniCli.messageRequired": "必须提供消息",
-  "miniCli.directoryFailed": "无法切换到目录 {{path}}",
   "miniCli.fileMissing": "找不到文件：{{path}}",
   "miniCli.sharedFilesystem": "没有共享文件系统，无法附加本地目录：{{path}}",
   "miniCli.fileTooLarge": "无法附加目录、特殊文件或超过 10 MiB 的文件：{{path}}",
