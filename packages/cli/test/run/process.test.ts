@@ -4,6 +4,10 @@ import path from "node:path"
 import { isolatedEnv } from "../fixture/environment"
 import { tmpdir } from "../fixture/tmpdir"
 
+// The CLI runs in each test's temporary directory, so pass the package's Bun config explicitly.
+const cli = path.join(import.meta.dir, "../..")
+const opencode = [process.execPath, `--config=${path.join(cli, "bunfig.toml")}`, "run", path.join(cli, "src/index.ts")]
+
 // A server that admits the prompt and then keeps the Session running until interrupted.
 async function serve(directory: string) {
   const requests: { method: string; path: string; body?: unknown }[] = []
@@ -62,10 +66,10 @@ async function serve(directory: string) {
   return { server, requests, prompted: prompted.promise }
 }
 
-function spawnRun(url: string, directory: string, message: string[], stdin: "pipe" | "ignore") {
-  return Bun.spawn([process.execPath, "run", "src/index.ts", "run", "--server", url, ...message], {
-    cwd: path.join(import.meta.dir, "../.."),
-    env: isolatedEnv(directory, { PWD: directory }),
+function spawnRun(url: string, directory: string, message: string[], stdin: "pipe" | "ignore", pwd?: string) {
+  return Bun.spawn([...opencode, "run", "--server", url, ...message], {
+    cwd: directory,
+    env: isolatedEnv(directory, { PWD: pwd }),
     signal: AbortSignal.timeout(25_000),
     killSignal: "SIGKILL",
     stdin,
@@ -74,8 +78,9 @@ function spawnRun(url: string, directory: string, message: string[], stdin: "pip
   })
 }
 
-test("run sends the message as typed with regular file attachments", async () => {
+test("run sends the message as typed and resolves file attachments from cwd despite stale PWD", async () => {
   await using directory = await tmpdir()
+  await using stale = await tmpdir()
   const file = path.join(directory.path, "context.txt")
   const link = path.join(directory.path, "linked.txt")
   await Bun.write(file, "attached context")
@@ -85,11 +90,23 @@ test("run sends the message as typed with regular file attachments", async () =>
   const child = spawnRun(
     fake.server.url.toString(),
     directory.path,
-    ["--file", file, ...(process.platform === "win32" ? [] : ["--file", link]), "say hello world", `it's "quoted"`],
+    [
+      "--file",
+      "context.txt",
+      ...(process.platform === "win32" ? [] : ["--file", link]),
+      "say hello world",
+      `it's "quoted"`,
+    ],
     "ignore",
+    stale.path,
   )
   try {
-    await fake.prompted
+    await Promise.race([
+      fake.prompted,
+      child.exited.then((code) => {
+        throw new Error(`run exited with ${code} before sending the prompt`)
+      }),
+    ])
     expect(fake.requests.find((item) => item.path.endsWith("/prompt"))?.body).toMatchObject({
       text:
         `say hello world it's "quoted"\n\n<file name="context.txt">\nattached context\n</file>` +
@@ -166,10 +183,10 @@ posix(
   async () => {
     await using directory = await tmpdir()
     const fake = await serve(directory.path)
-    const command = `(sleep 4; echo slow context) | "${process.execPath}" run src/index.ts run --server ${fake.server.url} review`
+    const command = `(sleep 4; echo slow context) | ${opencode.map((part) => `"${part}"`).join(" ")} run --server ${fake.server.url} review`
     const child = Bun.spawn(["sh", "-c", command], {
-      cwd: path.join(import.meta.dir, "../.."),
-      env: isolatedEnv(directory.path, { PWD: directory.path }),
+      cwd: directory.path,
+      env: isolatedEnv(directory.path),
       signal: AbortSignal.timeout(25_000),
       stdout: "pipe",
       stderr: "pipe",

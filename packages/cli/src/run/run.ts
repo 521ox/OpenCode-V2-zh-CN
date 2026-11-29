@@ -63,8 +63,7 @@ async function run(input: RunCommandInput, signal: AbortSignal) {
   if (input.fork && !input.continue && !input.session) fail(translate(locale, "miniCli.forkRequired"))
   if (input.worktree !== undefined && (input.continue || input.session))
     fail(translate(locale, "miniCli.worktreeNewSession"))
-  const root = process.env.PWD ?? process.cwd()
-  const directory = localDirectory(root, locale)
+  const directory = process.cwd()
   const argument = input.message.join(" ") || undefined
   // With a message argument, stdin is extra context: a shell pipe is read in full, but the open, silent
   // stdin that spawn's default stdio gives a child must not hold the run.
@@ -75,7 +74,7 @@ async function run(input: RunCommandInput, signal: AbortSignal) {
       : await readStdin()
   const message = mergeInput(argument, piped)
   if (!message?.trim()) fail(translate(locale, "miniCli.messageRequired"))
-  const files = await Promise.all(input.file.map((file) => prepareFile(file, root, locale)))
+  const files = await Promise.all(input.file.map((file) => prepareFile(file, directory, locale)))
   return execute(input, { directory, message, files }, input.server.endpoint, signal)
 }
 
@@ -156,15 +155,6 @@ export function mergeInput(message: string | undefined, piped: string | undefine
   if (!message) return piped || undefined
   if (!piped) return message
   return message + "\n" + piped
-}
-
-function localDirectory(root: string, locale: Locale) {
-  try {
-    process.chdir(root)
-    return process.cwd()
-  } catch {
-    fail(translate(locale, "miniCli.directoryFailed", { path: root }))
-  }
 }
 
 export function parseRunModel(value?: string) {

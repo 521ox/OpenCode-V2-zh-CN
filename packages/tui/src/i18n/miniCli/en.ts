@@ -267,7 +267,6 @@ export default {
   "miniCli.backgroundWait_other": "waiting for {{count}} background jobs",
   "miniCli.retrying": "retrying (attempt {{attempt}}): {{message}}",
   "miniCli.messageRequired": "You must provide a message",
-  "miniCli.directoryFailed": "Failed to change directory to {{path}}",
   "miniCli.fileMissing": "File not found: {{path}}",
   "miniCli.sharedFilesystem": "Cannot attach local directory without a shared filesystem: {{path}}",
   "miniCli.fileTooLarge": "Cannot attach a directory, special file, or file larger than 10 MiB: {{path}}",

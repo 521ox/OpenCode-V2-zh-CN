@@ -1,5 +1,14 @@
 # Minimal Custom V2 Distribution
 
+## November 30 synchronization — candidate
+
+The [current sync record](UPSTREAM_SYNC.md#november-30-synchronization--candidate)
+records upstream `6d27c5d0` and the private Windows candidate. The selected fork
+features below remain in the Bun CLI. Mini and noninteractive `run` now use the
+process working directory; an inherited `PWD` no longer selects their directory
+or the base for relative attachments. The upstream embedded WebUI now exposes
+Automations without the former experimental visibility setting.
+
 ## November 28 synchronization
 
 Upstream's session Find experiment is off unless `experimental["session-find"]`
