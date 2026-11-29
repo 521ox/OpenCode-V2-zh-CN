@@ -42,6 +42,74 @@ a public release. Documentation-only and other non-sync merges do not qualify.
 The dated records below describe earlier local deliveries and their evidence;
 their task-specific no-publication statements do not replace this current PR flow.
 
+## November 30 synchronization — candidate
+
+[Issue #24](https://github.com/521ox/OpenCode-V2-zh-CN/issues/24) freezes 65
+official commits from `68ea328db1978f31bc0ab42e1cba618d79eeac92` through
+`6d27c5d080396d4ae1709a6aa7630862138cb826`. Integration merge
+`a5dece95c5f4d5bd8c1392e7ae6a581f3de56132` retains the fork base
+`be71e86e06f5eb8390b13d6ddf7a1d69b726873d` and the exact frozen target as parents.
+Root and CLI remain at source version 2.4.1.
+
+- Mini and `run` take the actual process working directory, including relative
+  `run --file` resolution, and keep their Chinese and English CLI chrome. The two
+  obsolete `PWD`-based directory-switch functions and their paired locale key were
+  removed. The existing run subprocess test supplies a stale `PWD` independently
+  of the actual working directory.
+- Managed policy uses upstream's resource-aware path matching while retaining
+  the live blanket authorization decision for provider-hosted web search. Native
+  execution and catalog permissions, Windows argv limits and redaction, original
+  host working memory and cleanup guidance, immediate-parent subagent reports
+  and title navigation, and native search and compaction ownership stay in place.
+- The integrated lockfile keeps the fork's pinned dependencies alongside the
+  upstream locale workspace and Miniflare layout. No official workflow was added
+  or changed. Localized Site route targets are data for official deployment; the
+  fork release remains manually dispatched and default-branch guarded. The next
+  suggested public revision is `2.4.1-zhcn.2`. No Automation origin label is added;
+  the upstream request is [#67150](https://github.com/anomalyco/opencode/issues/67150).
+
+Frozen hoisted installation, both Protocol and Client generators (no normalized
+diff), fork workflow actionlint, and the 13 fork `typecheck:tsc` packages passed.
+Focused Windows tests included CLI locale and relative attachments, TUI rendered
+navigation and native tool blocks, native catalog/argv/redaction, session memory,
+parent reports, hosted permissions and historical compaction, public Protocol,
+and Server session-import and machine routes. The Windows archive check used the
+three fork CI cases, including the ASCII PATH regression. The canonical root
+`bun run check` passed lint and failed typechecking on six Site imports of
+package-local SolidStart internals; the same six diagnostics reproduced on
+archived first-parent Site source with the integrated hoisted dependencies.
+App source and Bun browser-fixture tests (421), Google Interactions cassette tests
+(19), and locale tests (5) passed. The supplemental Core run had 533 passes,
+one skip, and 33 failures. Six PTY fixture binds passed on retry with a shorter
+private temporary path. The three affected Core files then gave 298 passes and
+27 failures on both candidate and archived first-parent source, with identical
+failing test names: one environment assertion omits the fork's cleanup guidance,
+and 26 exact request assertions omit the fork's primary working-memory context.
+The focused working-memory and compaction checks above exercise those fork
+contracts separately. The broad Core and root checks remain non-green.
+
+The private Windows x64 candidate `2.4.1-custom-lite.20261130.1` was built from
+the integration merge using the official Bun build, storage channel `latest`,
+full embedded WebUI and Bun `1.4.4+38afee6c8`. Its executable is 280,040,960 bytes,
+SHA256 `19a3ebc313ae8439dca8b7e59305294fcdb21d3155fbc6f59414b9657b064b24`.
+Version, embedded runtime architecture, Chinese and English help, and artifact
+scanning passed. The isolated compiled service verified authenticated and rejected
+requests, embedded WebUI, client MCP initialization, dynamic plugin discovery
+and owned stop. The election loser exited 0; the stopped owner exited 1 and was
+removed from registration.
+
+The previous accepted `.20261128.2` bytes (SHA256
+`1c53f58271df28421edc25fa6c26482f2341c170e888fa5d577bd9c50a15347f`)
+came from the matching read-only worktree mirror because the timestamped export
+path was absent. A private copy imported synthetic parent and child sessions
+and six messages through the public API. The previous binary cold-read those
+records after restart; the candidate cold-read the same default `opencode.db`
+with identical session IDs, lineage, titles, message data and creation directories.
+SQLite `quick_check` passed and all 66 migration records were unchanged. No new
+SQLite migration was introduced. Real data, unfinished history, downgrade, live
+providers, the separate Rust CLI, and multi-platform packaging were not exercised
+by this local candidate. Protected merge and publication are separate delivery steps.
+
 ## November 28 synchronization — draft candidate
 
 Issue #20 and PR #22 merge the frozen official `dev` at
