@@ -14,7 +14,6 @@ import {
   executionVisible,
   collapsedActivityEntries,
   groupLeaves,
-  groupTools,
   instructionPaths,
   isPending,
   type PartRef,
@@ -27,12 +26,16 @@ import { InlineToolRow, ReasoningBody, reasoningContent, toolDisplay } from "./m
 import { use } from "./render-context"
 import { resolvePart } from "./rows"
 import { useI18n } from "../../context/i18n"
+import { useRichMedia } from "../../config/flag"
+
+export type ToolRef = { messageID: string; part: SessionMessageAssistantTool }
 
 type Renderers = {
   pendingTools: readonly string[]
   message: (messageID: string) => SessionMessageInfo | undefined
   entry: (entry: SessionEntry, images?: boolean) => JSX.Element
-  images: (parts: readonly SessionMessageAssistantTool[]) => JSX.Element
+  // An accessor, so a strip already shown takes new tools without being built again.
+  images: (tools: () => readonly ToolRef[]) => JSX.Element
 }
 
 type GroupProps = Renderers & {
@@ -98,7 +101,7 @@ function GroupContent(props: GroupProps) {
         }),
   )
   const tools = createMemo(() =>
-    props.node.kind === "reasoning" ? [] : groupTools(props.node, (ref) => toolPart(props, ref), props.pending),
+    props.node.kind === "exploration" || props.node.kind === "execution" ? toolRefs(props, refs()) : [],
   )
   const latest = createMemo((previous: string | null) => {
     const item = thoughts().at(-1)
@@ -123,8 +126,8 @@ function GroupContent(props: GroupProps) {
     props.node.kind === "reasoning"
       ? props.completed
       : props.node.kind === "execution"
-        ? tools().every((part) => part.state.status === "completed" || part.state.status === "error")
-        : props.completed || (tools().length > 0 && tools().every((part) => part.time.completed !== undefined))
+        ? tools().every(({ part }) => part.state.status === "completed" || part.state.status === "error")
+        : props.completed || (tools().length > 0 && tools().every(({ part }) => part.time.completed !== undefined))
   const visibleExecutions = createMemo(() =>
     executionEntries(props.node, (ref) => toolPart(props, ref))
       .filter(({ part }) => expanded() || executionVisible(part, props.pendingTools))
@@ -133,7 +136,7 @@ function GroupContent(props: GroupProps) {
   const label = createMemo(() => {
     if (props.node.kind === "execution")
       return t(completed() ? "session.executionsFinished" : "session.executionsRunning", { count: tools().length })
-    const counts = tools().reduce<Record<string, number>>((result, part) => {
+    const counts = tools().reduce<Record<string, number>>((result, { part }) => {
       const tool = toolDisplay(part.name)
       const name =
         tool === "grep" || tool === "glob" || tool === "websearch" ? "search" : tool === "webfetch" ? "fetch" : tool
@@ -163,7 +166,13 @@ function GroupContent(props: GroupProps) {
           <Show when={grouped()} fallback={children("normal")}>
             <Show when={tools().length > 0}>
               <InlineToolRow
-                icon={props.node.kind === "execution" && tools().some(executionFailed) ? "✗" : completed() ? "→" : "✱"}
+                icon={
+                  props.node.kind === "execution" && tools().some(({ part }) => executionFailed(part))
+                    ? "✗"
+                    : completed()
+                      ? "→"
+                      : "✱"
+                }
                 color={hover() ? theme.text.base : theme.text.muted}
                 complete={completed()}
                 pending={label()}
@@ -180,7 +189,7 @@ function GroupContent(props: GroupProps) {
               fallback={
                 <>
                   <Show when={expanded() && tools().length > 0}>{children("tool")}</Show>
-                  <Show when={!props.imagesOutside}>{props.images(tools())}</Show>
+                  <Show when={!props.imagesOutside}>{props.images(tools)}</Show>
                 </>
               }
             >
@@ -254,6 +263,14 @@ function ActivityGroup(props: GroupProps) {
       pending: props.pending,
     }),
   )
+  const richMedia = useRichMedia()
+  // A collapsed summary shows its tools' media; once expanded, each tool shows its own.
+  const tools = createMemo(() =>
+    toolRefs(
+      props,
+      entries().flatMap((entry) => (entry.type === "part" && !isPending(entry, props.pending) ? [entry.ref] : [])),
+    ),
+  )
   return (
     <Show
       when={ctx.groupExploration()}
@@ -282,6 +299,9 @@ function ActivityGroup(props: GroupProps) {
             <box flexDirection="column" gap={1} marginTop={1}>
               <Children {...props} nodes={props.node.children} mode="normal" />
             </box>
+          </Show>
+          <Show when={richMedia() && !disclosure.expanded() && !props.imagesOutside && tools().length > 0}>
+            {props.images(tools)}
           </Show>
         </Show>
         <Show
@@ -355,6 +375,13 @@ function toolPart(props: Renderers, ref: PartRef) {
   if (message?.type !== "assistant") return
   const part = resolvePart(message, ref.partID)
   return part?.type === "tool" ? part : undefined
+}
+
+function toolRefs(props: Renderers, refs: readonly PartRef[]): ToolRef[] {
+  return refs.flatMap((ref) => {
+    const part = toolPart(props, ref)
+    return part ? [{ messageID: ref.messageID, part }] : []
+  })
 }
 
 /** Permission-blocked tools stay visible below the root group, even when collapsed. */

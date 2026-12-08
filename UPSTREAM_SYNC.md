@@ -42,6 +42,44 @@ a public release. Documentation-only and other non-sync merges do not qualify.
 The dated records below describe earlier local deliveries and their evidence;
 their task-specific no-publication statements do not replace this current PR flow.
 
+## December 9 synchronization — draft candidate
+
+[Issue #27](https://github.com/521ox/OpenCode-V2-zh-CN/issues/27) freezes 713
+official `dev` commits (`6d27c5d080396d4ae1709a6aa7630862138cb826` through
+`383873d1b2f0f0d93e9efd69e047176ce7f79867`). The integration starts at
+`559fa1dfab63cf1ccf74d50482098d39c533d34e`. Source is 2.4.6, with Bun
+`1.4.4+38afee6c8`. The manual fork release suggests `2.4.6-zhcn.1`; the
+integration owner rechecks its availability for the accepted protected merge.
+
+- Keep bilingual CLI, Mini and TUI chrome, including completion-title navigation,
+  group visibility and localized settings. The official picker no longer has a
+  separate experimental speed selector. `run` retains cwd-relative attachments
+  and adopts upstream cancellation during stdin and attachment preparation.
+- Keep native execution, immediate-parent full child reports and primary-only
+  working memory. The official durable Session event projector records creation
+  directories; the registry is generated with the same fork migration ID.
+- The built-in managed policy is evaluated by the upstream Permission owner.
+  Hosted search checks live blanket permission at that owner, including the new
+  tool-auto policy; other evaluation hooks can still withhold it. A private
+  capability carried by the native provider API distinguishes those endpoints
+  from compatible hosts without using display names, URLs or shared API names.
+  Core strips stale hosted declarations and keeps auxiliary requests provider-safe.
+- The two official publishing and two triage workflows remain absent on the
+  fork. The upstream test workflow retains its official-repository and upstream
+  branch guards. The two required fork jobs and manual release authority remain.
+  The separate Rust CLI preview is outside this delivery.
+
+The frozen hoisted install, canonical migration generation and check, Protocol
+and Client generation, and fork workflow actionlint passed locally. Focused
+offline checks exercised Responses wire requests and checkpoint behavior, native
+execution, hosted permission and working-memory boundaries, and rendered TUI
+navigation. Compiled artifact identity, protected CI, upgrade evidence and
+independent review are reported in the sync PR as they become available.
+
+The root check passed lint and stopped on six Site test imports of package-local
+SolidStart internals under the hoisted installation. The same six diagnostics
+reproduce on the frozen official Site source with the integrated dependencies.
+
 ## November 30 synchronization — candidate
 
 [Issue #24](https://github.com/521ox/OpenCode-V2-zh-CN/issues/24) freezes 65

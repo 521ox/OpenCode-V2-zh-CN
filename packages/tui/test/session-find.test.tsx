@@ -232,7 +232,7 @@ test.each(["en", "zh"] as const)("Find renders and navigates matches in %s", asy
     },
   })
   await app.ready
-  await app.waitForFrame((frame) => frame.includes("Last needle here") && frame.includes("Demo Model"))
+  await waitForHighlightedFrame(app, (frame) => frame.includes("Last needle here") && frame.includes("Demo Model"))
   expect(app.captureCharFrame()).not.toContain("Where is the needle?")
 
   // Each line's spans, with neighbours on the same background joined: bold splits a painted match.
@@ -293,8 +293,10 @@ test.each(["en", "zh"] as const)("Find renders and navigates matches in %s", asy
   )
   await app.mockInput.typeText("needle")
   // The first match is the oldest, so the transcript scrolls up to it.
-  await app.waitForFrame((frame) => frame.includes("Find · 1 of 5") && frame.includes("Where is the needle?"))
-  await waitForHighlightedFrame(app, () => painted().length === 4)
+  await waitForHighlightedFrame(
+    app,
+    (frame) => frame.includes("Find · 1 of 5") && frame.includes("Where is the needle?") && painted().length === 4,
+  )
   expect(painted()).toEqual(["needle", "Needle", "needle", "needle"])
   await waitForHighlightedFrame(app, () => currentOn().length === 1)
   expect(currentOn()).toEqual(["Where is the needle?"])
@@ -344,8 +346,7 @@ test.each(["en", "zh"] as const)("Find renders and navigates matches in %s", asy
     type: "session.text.delta",
     data: { sessionID, assistantMessageID: "message-01a", ordinal: 0, delta: "\n\n```sh\necho typescript\n```" },
   })
-  await app.waitForFrame((frame) => frame.includes("Find · 1 of 2"))
-  await waitForHighlightedFrame(app, () => painted("typescript").length === 2)
+  await waitForHighlightedFrame(app, (frame) => frame.includes("Find · 1 of 2") && painted("typescript").length === 2)
   app.mockInput.pressEscape()
   await app.waitForFrame((frame) => frame.includes("Demo Model"))
   await search("foobar")

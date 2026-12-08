@@ -1,16 +1,18 @@
 import { expect } from "bun:test"
 import { Effect } from "effect"
 import { ai, LanguageModel, ToolDefinition } from "../../src/effect.js"
-import { Azure, OpenAI, XAI } from "../../src/providers.js"
+import { Azure } from "../../src/providers/azure.js"
+import { OpenAI } from "../../src/providers/openai.js"
+import { XAI } from "../../src/providers/xai.js"
 import { ProviderShared } from "../../src/protocols/shared.js"
 import { testEffect } from "../lib/effect.js"
 import { dynamicResponse } from "../lib/http.js"
 
-const openai = OpenAI.configure({ apiKey: "test", baseURL: "https://openai.test/v1" })
-const xai = XAI.configure({ apiKey: "test", baseURL: "https://xai.test/v1" })
+const openai = OpenAI.openai({ apiKey: "test", baseURL: "https://openai.test/v1" })
+const xai = XAI.xai({ apiKey: "test", baseURL: "https://xai.test/v1" })
 const providers = [
-  { id: "openai", model: openai.responses("gpt-5"), tool: OpenAI.webSearch() },
-  { id: "xai", model: xai.responses("grok-4.6"), tool: XAI.webSearch() },
+  { id: "openai", model: openai.model("gpt-5", { api: "responses" }), tool: OpenAI.webSearch() },
+  { id: "xai", model: xai.model("grok-4.6", { api: "responses" }), tool: XAI.webSearch() },
 ] as const
 const local = ToolDefinition.make({
   name: "read",
@@ -45,7 +47,7 @@ for (const provider of providers) {
           model: LanguageModel.update(provider.model, { provider: "configured-alias" }),
           prompt: "Keep the context",
           tools: [provider.tool, local],
-          providerOptions: { parallelToolCalls: false },
+          native: { parallelToolCalls: false },
         }),
       )
       expect(result.replacement[0]?.content[0]?.type).toBe("compaction")
@@ -56,7 +58,7 @@ for (const provider of providers) {
 for (const [name, model, tool] of [
   [
     "Azure rejects OpenAI search",
-    Azure.configure({ apiKey: "test", resourceName: "test" }).responses("deployment"),
+    Azure.azure({ apiKey: "test", resourceName: "test" }).model("deployment", { api: "responses" }),
     OpenAI.webSearch(),
   ],
   ["OpenAI rejects xAI search", providers[0].model, XAI.webSearch()],

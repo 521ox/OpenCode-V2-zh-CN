@@ -1,8 +1,13 @@
 import { describe, expect } from "bun:test"
-import { Message, ToolDefinition } from "@opencode/ai/effect"
+import { LanguageModel, Message, ToolDefinition } from "@opencode/ai/effect"
 import { compileRequest } from "@opencode/ai/testing"
-import { Alibaba, Azure, Meta, OpenAI, OpenAICompatibleResponses, XAI } from "@opencode/ai/providers"
-import { OpenAIChat, OpenAIResponses } from "@opencode/ai/protocols"
+import { Alibaba } from "@opencode/ai/providers/alibaba"
+import { azure } from "@opencode/ai/providers/azure"
+import { Meta } from "@opencode/ai/providers/meta"
+import { OpenAI } from "@opencode/ai/providers/openai"
+import { openaiCompatibleResponses } from "@opencode/ai/providers/openai-compatible-responses"
+import { xai } from "@opencode/ai/providers/xai"
+import { OpenAIResponses } from "@opencode/ai/internal/protocols"
 import { Agent } from "@opencode/schema/agent"
 import { Money } from "@opencode/schema/money"
 import { Session } from "@opencode/schema/session"
@@ -34,7 +39,7 @@ const session = Session.Info.make({
 const agent = Agent.ID.make("build")
 const local = ToolDefinition.make({ name: "websearch", description: "Local search", inputSchema: { type: "object" } })
 const other = ToolDefinition.make({ name: "read", description: "Read", inputSchema: { type: "object" } })
-const native = OpenAI.routes[0]!.model({ id: "search-model", provider: "openai" })
+const native = OpenAI.openai().model("search-model", { api: "responses" })
 const tools = new Map([
   ["websearch", local],
   ["read", other],
@@ -66,11 +71,14 @@ describe("hosted search selection", () => {
       )
       const websearch = yield* WebSearch.Service
       const snapshot = yield* registry.snapshot()
-      const model = SessionRunnerModel.resolved(OpenAI.configure({ apiKey: "fixture" }).responses("fixture"), {
-        capabilities: { tools: true, input: ["text"], output: ["text"] },
-        cost: [],
-        limit: { context: 200_000, output: 32_000 },
-      })
+      const model = SessionRunnerModel.resolved(
+        OpenAI.openai({ apiKey: "fixture" }).model("fixture", { api: "responses" }),
+        {
+          capabilities: { tools: true, input: ["text"], output: ["text"] },
+          cost: [],
+          limit: { context: 200_000, output: 32_000 },
+        },
+      )
       const messages = [
         Message.user("History"),
         Message.make(Message.tools({ remove: ["web_search"], add: [other] })),
@@ -78,11 +86,17 @@ describe("hosted search selection", () => {
       ]
       for (const [provider, search, companion] of [
         [
-          Alibaba.configure({ apiKey: "fixture", baseURL: "https://fixture.invalid" }).responses("fixture"),
+          Alibaba.alibaba({ apiKey: "fixture", baseURL: "https://fixture.invalid" }).model("fixture", {
+            api: "responses",
+          }),
           Alibaba.webSearch(),
           Alibaba.webExtractor(),
         ],
-        [Meta.configure({ apiKey: "fixture" }).responses("fixture"), Meta.webSearch(), Meta.imageGeneration()],
+        [
+          Meta.meta({ apiKey: "fixture" }).model("fixture", { api: "responses" }),
+          Meta.webSearch(),
+          Meta.imageGeneration(),
+        ],
       ] as const) {
         const builder = yield* SessionModelRequest.Service.pipe(
           Effect.provide(SessionModelRequest.layer),
@@ -126,7 +140,7 @@ describe("hosted search selection", () => {
     it.effect(`${effect} never leaves a duplicate local search`, () =>
       Effect.gen(function* () {
         const permission = yield* policy(effect)
-        for (const model of [native, XAI.responses("grok")]) {
+        for (const model of [native, xai().model("grok", { api: "responses" })]) {
           const result = yield* HostedWebSearch.select({ ...input, model }).pipe(
             Effect.provideService(Permission.Service, permission),
           )
@@ -143,7 +157,7 @@ describe("hosted search selection", () => {
       const permission = yield* policy("allow")
       const websearch = yield* WebSearch.Service
       expect(yield* websearch.default()).toBeUndefined()
-      for (const model of [native, XAI.routes[0]!.model({ id: "grok", provider: "xai" })]) {
+      for (const model of [native, xai().model("grok", { api: "responses" })]) {
         const result = yield* HostedWebSearch.select({ ...input, model }).pipe(
           Effect.provideService(Permission.Service, permission),
         )
@@ -200,13 +214,11 @@ describe("hosted search selection", () => {
   it.effect("leaves compatible, unknown, Chat and Azure routes on official local behavior", () =>
     Effect.gen(function* () {
       for (const model of [
-        OpenAICompatibleResponses.routes[0]!.with({
-          endpoint: { baseURL: "https://compatible.example.test/v1" },
-        }).model({ id: "gpt-5", provider: "openai" }),
-        OpenAIResponses.route.with({ provider: "unknown" }).model({ id: "gpt-5", provider: "openai" }),
-        OpenAIChat.route.model({ id: "gpt-5", provider: "openai" }),
-        XAI.chat("grok"),
-        Azure.routes[0]!.model({ id: "gpt-5", provider: "openai" }),
+        openaiCompatibleResponses({ baseURL: "https://compatible.example.test/v1" }).model("gpt-5"),
+        LanguageModel.make({ id: "gpt-5", provider: "openai", api: OpenAIResponses.api }),
+        OpenAI.openai().model("gpt-5", { api: "chat-completions" }),
+        xai().model("grok", { api: "chat-completions" }),
+        azure({ apiKey: "fixture", resourceName: "fixture" }).model("gpt-5", { api: "responses" }),
       ]) {
         const result = yield* HostedWebSearch.select({ ...input, model })
         expect(result.tools).toBe(tools)

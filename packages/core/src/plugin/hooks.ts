@@ -1,19 +1,22 @@
 export * as PluginHooks from "./hooks.js"
 
 import type { AISDKHooks } from "@opencode/plugin/effect/aisdk"
-import type { SessionHooks } from "@opencode/plugin/effect/session"
+import type { SessionHooks, SessionRequestMessage } from "@opencode/plugin/effect/session"
 import type { ShellHooks } from "@opencode/plugin/effect/shell"
 import type { ToolFailures, ToolHooks } from "@opencode/plugin/effect/tool"
 import type { ModelHookOptions } from "@opencode/plugin/effect/registration"
 import type { PermissionHooks } from "@opencode/plugin/effect/permission"
+import type { PushHooks } from "@opencode/plugin/effect/push"
 import { Context, Effect, Layer, Scope } from "effect"
 import { makeLocationNode } from "@opencode/util/effect/app-node"
+import { SessionHookMessage } from "../session/hook-message.js"
 import { State } from "../state.js"
 
 export interface Domains {
   readonly aisdk: AISDKHooks
   readonly session: SessionHooks
   readonly permission: PermissionHooks
+  readonly push: PushHooks
   readonly shell: ShellHooks
   readonly tool: ToolHooks
 }
@@ -25,16 +28,15 @@ interface Failures extends Record<keyof Domains, unknown> {
   readonly aisdk: NoFailures<AISDKHooks>
   readonly session: NoFailures<SessionHooks>
   readonly permission: NoFailures<PermissionHooks>
+  readonly push: NoFailures<PushHooks>
   readonly shell: NoFailures<ShellHooks>
   readonly tool: ToolFailures
 }
 
+const MESSAGE_HOOKS = new Set<PropertyKey>(["context", "compaction", "generate", "title"])
+
 type Callback<Event, Error> = (event: Event) => Effect.Effect<void, Error>
-type Entry = {
-  readonly callback: Function
-  readonly options?: ModelHookOptions
-  readonly hostedSearch?: Effect.Effect<boolean>
-}
+type Entry = { readonly callback: Function; readonly options?: ModelHookOptions }
 
 const eventProviderID = (event: unknown) => {
   if (typeof event !== "object" || event === null || !("model" in event)) return undefined
@@ -44,12 +46,6 @@ const eventProviderID = (event: unknown) => {
 }
 
 export interface Interface {
-  /** Core-only adapter for configuration policy; not exposed through the public plugin host. */
-  readonly registerPermissionPolicy: (
-    callback: Callback<PermissionHooks["evaluate"], never>,
-    hostedSearch: Effect.Effect<boolean>,
-  ) => Effect.Effect<State.Registration, never, Scope.Scope>
-  readonly allowsHostedSearch: Effect.Effect<boolean>
   readonly has: <Domain extends keyof Domains>(
     domain: Domain,
     name: keyof Domains[Domain] & keyof Failures[Domain],
@@ -76,33 +72,36 @@ const layer = Layer.effect(
     const callbacks = new Map<string, Entry[]>()
     const key = (domain: keyof Domains, name: PropertyKey) => `${domain}.${String(name)}`
 
-    const registerEntry = Effect.fn("PluginHooks.register")(function* (
-      domain: keyof Domains,
-      name: PropertyKey,
-      entry: Entry,
-    ) {
-      const scope = yield* Scope.Scope
-      const id = key(domain, name)
-      let active = true
-      callbacks.set(id, [...(callbacks.get(id) ?? []), entry])
-      const dispose = Effect.sync(() => {
-        if (!active) return
-        active = false
-        const next = (callbacks.get(id) ?? []).filter((item) => item !== entry)
-        if (next.length === 0) callbacks.delete(id)
-        else callbacks.set(id, next)
-      })
-      yield* Scope.addFinalizer(scope, dispose)
-      return { dispose }
-    })
-    const register: Interface["register"] = (domain, name, callback, options) =>
-      registerEntry(domain, name, { callback, options })
+    const register: Interface["register"] = Effect.fn("PluginHooks.register")(
+      function* (domain, name, callback, options) {
+        const scope = yield* Scope.Scope
+        const id = key(domain, name)
+        let active = true
+        const entry = { callback, options }
+        callbacks.set(id, [...(callbacks.get(id) ?? []), entry])
+        const dispose = Effect.sync(() => {
+          if (!active) return
+          active = false
+          const next = (callbacks.get(id) ?? []).filter((item) => item !== entry)
+          if (next.length === 0) callbacks.delete(id)
+          else callbacks.set(id, next)
+        })
+        yield* Scope.addFinalizer(scope, dispose)
+        return { dispose }
+      },
+    )
 
     const trigger: Interface["trigger"] = Effect.fnUntraced(function* (domain, name, event) {
       for (const entry of callbacks.get(key(domain, name)) ?? []) {
         if (entry.options?.providerID !== undefined && entry.options.providerID !== eventProviderID(event)) continue
         const result: Effect.Effect<void, Failures[typeof domain][typeof name]> = entry.callback(event)
         yield* result
+        // The next plugin sees `providerMetadata` too, even if this one rebuilt messages with `@opencode/ai` constructors.
+        // Only objects carrying `native` change; the rest keep their identity.
+        if (domain === "session" && MESSAGE_HOOKS.has(name)) {
+          const hooked = event as { messages: Array<SessionRequestMessage> }
+          hooked.messages = hooked.messages.map(SessionHookMessage.toHook)
+        }
       }
       return event
     })
@@ -114,18 +113,7 @@ const layer = Layer.effect(
         ),
       )
 
-    const registerPermissionPolicy: Interface["registerPermissionPolicy"] = (callback, hostedSearch) =>
-      registerEntry("permission", "evaluate", { callback, hostedSearch })
-    const allowsHostedSearch = Effect.gen(function* () {
-      for (const entry of callbacks.get(key("permission", "evaluate")) ?? []) {
-        // Permission events have no model/provider discriminator.
-        if (entry.options?.providerID !== undefined) continue
-        if (!entry.hostedSearch || !(yield* entry.hostedSearch)) return false
-      }
-      return true
-    })
-
-    return Service.of({ has, register, trigger, registerPermissionPolicy, allowsHostedSearch })
+    return Service.of({ has, register, trigger })
   }),
 )
 

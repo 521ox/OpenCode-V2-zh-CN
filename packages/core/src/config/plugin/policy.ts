@@ -4,12 +4,9 @@ import { define } from "@opencode/plugin/effect/plugin"
 import { Effect, Stream } from "effect"
 import { Bus } from "../../bus.js"
 import { Config } from "../../config.js"
-import { PluginHooks } from "../../plugin/hooks.js"
 import { Credential } from "../../credential.js"
 import { ManagedPolicy } from "../../managed-policy.js"
-import { Permission } from "../../permission.js"
 import { State } from "../../state.js"
-import { Wildcard } from "../../util/wildcard.js"
 import { WebSearch } from "../../websearch.js"
 import { ConfigIntegration } from "../integration.js"
 import { ConfigEntryObserver } from "./entry-observer.js"
@@ -18,7 +15,6 @@ export const Plugin = define({
   id: "opencode.config.policy",
   effect: Effect.fn(function* (ctx) {
     const config = yield* Config.Service
-    const hooks = yield* PluginHooks.Service
     const credentials = yield* Credential.Service
     const websearch = yield* WebSearch.Service
     const bus = yield* Bus.Service
@@ -98,44 +94,5 @@ export const Plugin = define({
         if (ManagedPolicy.decision(statements, "skill.use", skill.id) === "deny") skills.remove(skill.id)
       }
     })
-    yield* hooks.registerPermissionPolicy(
-      (event) =>
-        Effect.sync(() => {
-          const current = policies()
-          const denied = event.resources
-            .map((resource) =>
-              current.findLast(
-                (policy) =>
-                  policy.action === "tool.use" &&
-                  Wildcard.match(
-                    `${event.action}:${resource}`,
-                    policy.resource,
-                    Permission.ignoresCase(event.action, resource),
-                  ),
-              ),
-            )
-            .find((policy) => policy?.effect === "deny")
-          if (!denied) return
-          event.effect = "deny"
-          event.message = denied.message
-        }),
-      Effect.sync(() => {
-        const current = policies().filter((policy) => policy.action === "tool.use")
-        // Only a later blanket allow can prove all earlier query restrictions obsolete.
-        // Other wildcard coverage is conservatively unresolved, never an authorization.
-        const blanket = current.findLastIndex(
-          (policy) => policy.effect === "allow" && (policy.resource === "*" || policy.resource === "websearch:*"),
-        )
-        return !current.slice(blanket + 1).some((policy) => {
-          if (policy.effect !== "deny") return false
-          const colon = policy.resource.indexOf(":")
-          if (colon < 0) return true
-          const action = policy.resource.slice(0, colon)
-          // Wildcards match across ':' too (e.g. '*private:*' can match a query
-          // containing 'private:'). Only a literal unrelated action is disjoint.
-          return action.includes("*") || action.includes("?") || Wildcard.match("websearch", action)
-        })
-      }),
-    )
   }),
 })

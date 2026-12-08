@@ -1,5 +1,12 @@
 # Minimal Custom V2 Distribution
 
+## December 9 synchronization — candidate
+
+OpenCode 2.4.6 follows the official model picker after the removal of the experimental
+model-speed selector (`95389f6e8a4`). The fork keeps Chinese and English model and variant
+labels and follows the catalog for model IDs and names. The Bun CLI remains the fork's
+distribution; the separate upstream Rust preview is deferred.
+
 ## November 30 synchronization — candidate
 
 The [current sync record](UPSTREAM_SYNC.md#november-30-synchronization--candidate)

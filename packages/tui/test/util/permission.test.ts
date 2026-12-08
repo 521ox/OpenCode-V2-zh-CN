@@ -22,4 +22,19 @@ test("preserves permission roots and self-contained metadata", () => {
     title: 'Web Search "releases"',
     lines: ["Query: releases"],
   })
+  expect(
+    permissionPresentation(
+      {
+        action: "artifact_publish",
+        resources: ["console:opencode.ai:org_1:private"],
+        metadata: {
+          title: "Report",
+          provider: "console",
+          destination: "console:opencode.ai:org_1",
+          visibility: "private",
+        },
+      },
+      t,
+    ),
+  ).toMatchObject({ title: 'Publish "Report" to console:opencode.ai:org_1 (private)', lines: [] })
 })

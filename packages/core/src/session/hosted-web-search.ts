@@ -1,7 +1,8 @@
 export * as HostedWebSearch from "./hosted-web-search.js"
 
 import { Message, type LanguageModel, type ToolDefinition, type ToolEntry } from "@opencode/ai/effect"
-import { OpenAI, XAI } from "@opencode/ai/providers"
+import { OpenAI } from "@opencode/ai/providers/openai"
+import { XAI } from "@opencode/ai/providers/xai"
 import type { SessionRequestKind } from "@opencode/plugin/effect/session"
 import type { Agent } from "@opencode/schema/agent"
 import { Effect, Predicate } from "effect"

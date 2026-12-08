@@ -245,6 +245,7 @@ export default {
   "session.backgroundTools": "Background blocking tools",
   "session.toggleSubagents": "Toggle subagent picker",
   "session.viewQueue": "View queued prompts",
+  "session.viewMedia": "View media",
   "session.parent": "Go to parent session",
   "session.loadingHistory": "Loading session history…",
   "session.jumpLatest": "Jump to latest ↓",
