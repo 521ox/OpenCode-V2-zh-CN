@@ -1,6 +1,6 @@
 import { expect } from "bun:test"
 import path from "node:path"
-import { OpenAI } from "@opencode/ai/providers"
+import { openai } from "@opencode/ai/providers/openai"
 import { SystemPart } from "@opencode/ai/effect"
 import { Agent } from "@opencode/core/agent"
 import { Environment } from "@opencode/core/environment/index"
@@ -35,7 +35,7 @@ const transport = SessionModelTransport.Service.of({
   close: () => Effect.void,
   closeAll: Effect.void,
 })
-const model = SessionRunnerModel.resolved(OpenAI.responses("gpt-5.5"), {
+const model = SessionRunnerModel.resolved(openai().model("gpt-5.5", { api: "responses" }), {
   capabilities: { tools: true, input: ["text"], output: ["text"] },
   cost: [],
   limit: { context: 200_000, output: 32_000 },
@@ -102,11 +102,11 @@ it.effect("combines parent cache affinity, hosted search and protected root rule
       model,
     }
     const primary = yield* requests.primary(input)
-    expect(primary.request.promptCacheKey).toBe(child.id)
-    expect(primary.request.headers?.["x-opencode-session-id"]).toBe(nested.id)
-    expect(primary.request.headers?.["x-opencode-parent-session-id"]).toBe(child.id)
-    expect(primary.request.headers?.["x-session-affinity"]).toBe(child.id)
-    expect(primary.request.headers?.["x-parent-session-id"]).toBe(child.id)
+    expect(primary.request.affinity).toBe(child.id)
+    expect(primary.request.http?.headers?.["x-opencode-session-id"]).toBe(nested.id)
+    expect(primary.request.http?.headers?.["x-opencode-parent-session-id"]).toBe(child.id)
+    expect(primary.request.http?.headers?.["x-session-affinity"]).toBe(child.id)
+    expect(primary.request.http?.headers?.["x-parent-session-id"]).toBe(child.id)
     expect(primary.request.tools.map((tool) => tool.name)).toContain("web_search")
     expect(primary.request.tools.map((tool) => tool.name)).not.toContain("websearch")
     expect(primary.request.system).toEqual([

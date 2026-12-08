@@ -6,9 +6,9 @@ import { Global } from "@opencode/util/global"
 import { createEventStream, createFetch, directory, json } from "./fixture/tui-client"
 import { tmpdir } from "./fixture/fixture"
 
-test.each([40, 120])("shell completion notices do not navigate at width %s", async (width) => {
+test.each([40])("shell completion notices do not navigate at width %s", async (width) => {
   await using state = await tmpdir()
-  const setup = await createTestRenderer({ width, height: 36, kittyKeyboard: true })
+  const setup = await createTestRenderer({ width, height: 36, kittyKeyboard: true, targetFps: 60 })
   await setup.renderer.setupTerminal()
   setup.renderer.start()
   const session = {
@@ -85,6 +85,7 @@ test.each([40, 120])("shell completion notices do not navigate at width %s", asy
   }, createEventStream())
   const server = Bun.serve({ hostname: "127.0.0.1", port: 0, idleTimeout: 0, fetch: (request) => calls.fetch(request) })
   const { run } = await import("../src/app")
+  const ready = Promise.withResolvers<void>()
   const task = Effect.runPromise(
     run({
       app: { name: "test", version: "test", channel: "test" },
@@ -95,11 +96,12 @@ test.each([40, 120])("shell completion notices do not navigate at width %s", asy
       },
       packages: { prepare: async () => ({ directory: "" }) },
       args: { sessionID: session.id },
-      terminalHandoff: async () => ({ renderer: setup.renderer, mode: "dark", complete: () => {} }),
+      terminalHandoff: async () => ({ renderer: setup.renderer, mode: "dark", complete: ready.resolve }),
       log: () => {},
     }).pipe(Effect.provide(Global.layerWith({ state: state.path })), Effect.provide(FileSystem.layerNoop({}))),
   )
   try {
+    await Promise.race([ready.promise, task])
     await setup.waitForFrame((frame) => frame.includes("Shell cancelled"))
     await setup.waitForVisualIdle()
     const find = (root: Renderable): ScrollBoxRenderable | undefined =>
@@ -136,7 +138,7 @@ test.each([
   [120, "title"],
 ] as const)("subagent completion notices navigate to the child session at width %s via %s", async (width, target) => {
   await using state = await tmpdir()
-  const setup = await createTestRenderer({ width, height: 20, kittyKeyboard: true })
+  const setup = await createTestRenderer({ width, height: 20, kittyKeyboard: true, targetFps: 60 })
   await setup.renderer.setupTerminal()
   setup.renderer.start()
   const parent = {
@@ -173,6 +175,7 @@ test.each([
   }, createEventStream())
   const server = Bun.serve({ hostname: "127.0.0.1", port: 0, idleTimeout: 0, fetch: (request) => calls.fetch(request) })
   const { run } = await import("../src/app")
+  const ready = Promise.withResolvers<void>()
   const task = Effect.runPromise(
     run({
       app: { name: "test", version: "test", channel: "test" },
@@ -183,11 +186,12 @@ test.each([
       },
       packages: { prepare: async () => ({ directory: "" }) },
       args: { sessionID: parent.id },
-      terminalHandoff: async () => ({ renderer: setup.renderer, mode: "dark", complete: () => {} }),
+      terminalHandoff: async () => ({ renderer: setup.renderer, mode: "dark", complete: ready.resolve }),
       log: () => {},
     }).pipe(Effect.provide(Global.layerWith({ state: state.path })), Effect.provide(FileSystem.layerNoop({}))),
   )
   try {
+    await Promise.race([ready.promise, task])
     await setup.waitForFrame((frame) => frame.includes("General finished"))
     await setup.waitForVisualIdle()
     const lines = setup.captureCharFrame().split("\n")

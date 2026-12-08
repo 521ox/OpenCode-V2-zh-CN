@@ -123,7 +123,7 @@ describe("compiled service smoke contract", () => {
     expect(env.ProgramData).toBe(path.join(root, "program-data"))
     expect(env.ALLUSERSPROFILE).toBe(path.join(root, "program-data"))
     expect(env.PROGRAMDATA).toBeUndefined()
-    expect(ConfigDiscovery.systemDirectory("win32", env).toString()).toBe(path.join(root, "program-data", "opencode"))
+    expect(ConfigDiscovery.systemDirectory("win32", () => "D:\\Windows").toString()).toBe("D:\\ProgramData\\opencode")
     for (const key of [
       "GH_TOKEN",
       "ANTHROPIC_API_KEY",
@@ -165,7 +165,6 @@ describe("compiled service smoke contract", () => {
       const env: NodeJS.ProcessEnv = isolatedEnv(root)
       expect(env.ProgramData).toBe(path.join(root, "program-data"))
       expect(env.OPENCODE_CONFIG).toBeUndefined()
-      expect(ConfigDiscovery.systemDirectory("win32", env).toString()).toBe(path.join(root, "program-data", "opencode"))
       expect(env.OPENCODE_CONFIG_PROJECT_DISABLE).toBe(process.env.OPENCODE_CONFIG_PROJECT_DISABLE)
       const explicit = path.join(root, "explicit.json")
       expect(isolatedEnv(root, { OPENCODE_CONFIG: explicit }).OPENCODE_CONFIG).toBe(explicit)

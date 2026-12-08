@@ -8,6 +8,7 @@ import { stringWidth } from "../../util/string-width"
 import { useI18n } from "../../context/i18n"
 import { createGoal, GoalStatus } from "./goal"
 import { busyCounts, busyTab } from "../../routes/session/composer/tabs"
+import { useConfig } from "../../config"
 
 const money = new Intl.NumberFormat("en-US", {
   style: "currency",
@@ -19,6 +20,7 @@ export function PromptFooter(props: {
   sessionID?: string
   mode: "normal" | "shell"
   showDetails: boolean
+  hints?: boolean
 }) {
   const i18n = useI18n()
   const dimensions = useTerminalDimensions()
@@ -65,8 +67,9 @@ export function PromptFooter(props: {
   const interactive = useInteractivity()
   const shortcut = (id: string) => props.context.keymap.shortcuts(id)[0]
   const layout = createMemo(() => {
-    const command = shortcut("command.palette.show")
-    if (status().length === 0) return { usage: false, shortcuts: dimensions().width >= 44 }
+    const hints = props.hints !== false
+    const command = hints ? shortcut("command.palette.show") : undefined
+    if (status().length === 0) return { usage: false, shortcuts: hints && dimensions().width >= 44 }
     return promptFooterLayout({
       width: Math.max(0, dimensions().width - 8),
       usage: status(),
@@ -158,9 +161,18 @@ export default Plugin.define({
   setup(context) {
     context.ui.slot({
       append: "prompt.footer",
-      render: (props) => (
-        <PromptFooter context={context} sessionID={props.sessionID} mode={props.mode} showDetails={props.showDetails} />
-      ),
+      render: (props) => {
+        const config = useConfig().data
+        return (
+          <PromptFooter
+            context={context}
+            sessionID={props.sessionID}
+            mode={props.mode}
+            showDetails={props.showDetails}
+            hints={config.prompt?.hints}
+          />
+        )
+      },
     })
   },
 })

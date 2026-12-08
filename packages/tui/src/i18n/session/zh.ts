@@ -245,6 +245,7 @@ export default {
   "session.backgroundTools": "将阻塞工具转入后台",
   "session.toggleSubagents": "切换子代理选择器",
   "session.viewQueue": "查看排队提示词",
+  "session.viewMedia": "查看媒体",
   "session.parent": "转到父会话",
   "session.loadingHistory": "正在加载会话历史…",
   "session.jumpLatest": "跳转到最新消息 ↓",

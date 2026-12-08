@@ -1,8 +1,11 @@
 import { Effect, Schema } from "effect"
+import { Api } from "../api.js"
+import { supportsHostedSearch } from "../api-internal.js"
 import { Protocol } from "../route/protocol.js"
 import type { CompactOperation } from "../route/client.js"
-import type { LLMRequest } from "../schema/index.js"
+import type { AIError, LLMRequest } from "../schema/index.js"
 import { OpenResponses } from "./open-responses.js"
+import { OpenResponsesChannel } from "./open-responses-channel.js"
 import { JsonObject, optionalNull, ProviderShared } from "./shared.js"
 import { ResponsesHostedTools } from "./utils/responses-hosted-tools.js"
 import { ResponsesCompaction } from "./utils/responses-compaction.js"
@@ -43,27 +46,15 @@ const Options = Schema.Struct({
 })
 export type OptionsInput = typeof Options.Type
 
-const Body = Schema.Struct({
-  ...OpenResponses.OpenResponsesBody.fields,
-  tool_choice: Schema.optional(
-    Schema.Union([
-      OpenResponses.ToolChoice,
-      WebSearchTool,
-      Schema.Struct({
-        type: Schema.Literal("allowed_tools"),
-        mode: Schema.Literals(["auto", "none", "required"]),
-        tools: Schema.Array(Schema.Union([OpenResponses.NamedTool, WebSearchTool])),
-      }),
-    ]),
-  ),
-  top_k: Schema.optional(Schema.Number),
-  min_p: Schema.optional(Schema.Number),
-})
+type Body = Omit<OpenResponses.OpenResponsesBody, "tool_choice"> & {
+  readonly top_k?: number
+  readonly min_p?: number
+  readonly tool_choice?: OpenResponses.HostedSearchChoice
+}
 
 const adapter = {
   id: ADAPTER,
   name: NAME,
-  nativeTool: (native) => decodeWebSearch(native).pipe(Effect.map((value) => value.xai)),
   lowerMedia: ({ part, media }) => {
     if (part.media.kind !== "video") return undefined
     const filename = part.filename ?? "file"
@@ -74,20 +65,29 @@ const adapter = {
   restoreHostedToolItem: (item: unknown) => (Schema.is(XAIResponsesHostedToolItem)(item) ? item : undefined),
 } satisfies OpenResponses.ProviderAdapter
 
-const fromRequest = Effect.fn("XAIResponses.fromRequest")(function* (request: LLMRequest) {
-  if (request.providerOptions?.contextManagement !== undefined)
+const adapterFor = (request: LLMRequest): OpenResponses.ProviderAdapter => ({
+  ...adapter,
+  nativeTool: (native) =>
+    supportsHostedSearch(request.model.api, "xai")
+      ? decodeWebSearch(native).pipe(Effect.map((value) => value.xai))
+      : ProviderShared.invalidRequest("Hosted web search requires the native xAI Responses provider"),
+})
+
+const fromRequest = Effect.fn("XAIResponses.fromRequest")(function* (
+  request: LLMRequest,
+): Effect.fn.Return<Body, AIError> {
+  if (request.native?.contextManagement !== undefined)
     return yield* ProviderShared.unsupportedOperation({
       operation: "in-band-compaction",
       provider: request.model.provider,
-      route: request.model.route.id,
+      route: request.model.api.name,
       message: "xAI requires explicit compaction through ai.compact; automatic context management is not supported",
     })
-  const options = yield* ProviderShared.validateWith(Schema.decodeUnknownEffect(Options))(request.providerOptions ?? {})
-  const tools = ProviderShared.flattenTools(request.tools)
-  const body = yield* OpenResponses.fromRequestWithAdapter(request, adapter)
-  const searches = tools.filter((_, index) => body.tools?.[index]?.type === "web_search")
-  if (searches.length > 0 && request.model.route.provider !== "xai")
-    return yield* ProviderShared.invalidRequest("Hosted web search requires the native xAI Responses provider")
+  const options = yield* ProviderShared.validateWith(Schema.decodeUnknownEffect(Options))(request.native ?? {})
+  const body = yield* OpenResponses.fromRequestWithAdapter(request, adapterFor(request))
+  const searches = ProviderShared.flattenTools(request.tools).filter(
+    (_, index) => body.tools?.[index]?.type === "web_search",
+  )
   const choice = body.tool_choice
   return {
     ...body,
@@ -122,7 +122,6 @@ const HOSTED_TOOLS = {
 export const protocol = Protocol.make({
   id: ADAPTER,
   body: {
-    schema: Body,
     from: fromRequest,
   },
   stream: ResponsesHostedTools.stream(adapter, HOSTED_TOOLS),
@@ -130,12 +129,35 @@ export const protocol = Protocol.make({
 })
 
 const compactFlat = ResponsesCompaction.make(adapter, (request) =>
-  OpenResponses.lowerTools(ProviderShared.flattenTools(request.tools), adapter, OpenAIFreeform.tools(request)),
+  OpenResponses.lowerTools(
+    ProviderShared.flattenTools(request.tools),
+    adapterFor(request),
+    OpenAIFreeform.tools(request),
+  ),
 )
 
 // /compact lowers the history itself, so flatten the whole request as `Protocol.make` does before every step's body:
 // past calls to namespaced tools then carry the same names as on those steps, and /compact reads the prefix they cached.
 export const compact: CompactOperation = (request, executor, options) =>
   compactFlat(ProviderShared.flattenRequest(request), executor, options)
+
+export const transport = OpenResponsesChannel.transport<Body>({
+  id: ADAPTER,
+  name: NAME,
+  rotateAfterMs: 24 * 60 * 1000,
+  // xAI continues a chain only from stored responses: with `store: false` (the route default) `previous_response_id`
+  // fails with "Response with id=… not found", so those steps are sent in full over the reused connection. It also
+  // rejects `instructions` next to `previous_response_id` and keeps the instructions of the response it continues.
+  continuation: ({ instructions: _instructions, ...request }) => (request.store === false ? undefined : request),
+})
+
+export const api = Api.http({
+  name: "responses",
+  kind: "language",
+  protocol,
+  path: OpenResponses.PATH,
+  transport,
+  compact: { endpoint: compact },
+})
 
 export * as XAIResponses from "./xai-responses.js"

@@ -1,19 +1,33 @@
 import { describe, expect, test } from "bun:test"
 import { Effect, Ref, Stream } from "effect"
-import { ai, LanguageModel, LLMEvent, Message, ToolChoice, ToolDefinition } from "../../src/effect.js"
-import { Azure, OpenAI, OpenAICompatibleResponses, XAI } from "../../src/providers.js"
+import { ai, LanguageModel, StreamEvent, Message, ToolDefinition } from "../../src/effect.js"
+import { Azure } from "../../src/providers/azure.js"
+import { OpenAI } from "../../src/providers/openai.js"
+import { OpenAICompatibleResponses } from "../../src/providers/openai-compatible-responses.js"
+import { XAI } from "../../src/providers/xai.js"
 import { ProviderShared } from "../../src/protocols/shared.js"
-import { LLMClient, type ChannelCheckpoint } from "../../src/route.js"
+import type { ChannelCheckpoint } from "../../src/route/transport/index.js"
 import { compileRequest } from "../../src/route/client.js"
 import { it } from "../lib/effect.js"
 import { dynamicResponse, fixedResponse } from "../lib/http.js"
 import { sseEvents } from "../lib/sse.js"
+import { generateResponse, protocolStream } from "../lib/response.js"
 
-const openai = OpenAI.configure({ apiKey: "test", baseURL: "https://openai.test/v1" })
-const xai = XAI.configure({ apiKey: "test", baseURL: "https://xai.test/v1" })
+const openai = OpenAI.openai({ apiKey: "test", baseURL: "https://openai.test/v1" })
+const xai = XAI.xai({ apiKey: "test", baseURL: "https://xai.test/v1" })
 const providers = [
-  { id: "openai", model: openai.responses("gpt-5"), tool: OpenAI.webSearch(), supports: OpenAI.supportsWebSearch },
-  { id: "xai", model: xai.responses("grok-4.6"), tool: XAI.webSearch(), supports: XAI.supportsWebSearch },
+  {
+    id: "openai",
+    model: openai.model("gpt-5", { api: "responses" }),
+    tool: OpenAI.webSearch(),
+    supports: OpenAI.supportsWebSearch,
+  },
+  {
+    id: "xai",
+    model: xai.model("grok-4.6", { api: "responses" }),
+    tool: XAI.webSearch(),
+    supports: XAI.supportsWebSearch,
+  },
 ] as const
 const local = ToolDefinition.make({
   name: "read",
@@ -22,12 +36,8 @@ const local = ToolDefinition.make({
 })
 
 describe("native hosted web search", () => {
-  test("uses canonical route provider and protocol, not display provider, URL, route ID or compaction", () => {
-    expect(providers[0].model.route.id).toBe("openai-responses")
-    expect(providers[1].model.route.id).toBe("xai-responses")
-    const sharedID = providers[1].model.route.with({ id: providers[0].model.route.id }).model({ id: "grok-4.6" })
-    expect(OpenAI.supportsWebSearch(sharedID)).toBe(false)
-    expect(XAI.supportsWebSearch(sharedID)).toBe(true)
+  test("uses the native API capability even when both APIs share the same name", () => {
+    expect(providers[0].model.api.name).toBe(providers[1].model.api.name)
     for (const provider of providers) {
       expect(provider.supports(provider.model)).toBe(true)
       expect(provider.supports(LanguageModel.update(provider.model, { provider: "configured-alias" }))).toBe(true)
@@ -38,11 +48,16 @@ describe("native hosted web search", () => {
     expect(OpenAI.supportsWebSearch(providers[1].model)).toBe(false)
     expect(XAI.supportsWebSearch(providers[0].model)).toBe(false)
     for (const model of [
-      openai.chat("gpt-5"),
-      xai.chat("grok-4.6"),
-      Azure.configure({ apiKey: "test", resourceName: "test" }).responses("deployment"),
-      OpenAICompatibleResponses.configure({ provider: "openai", baseURL: "https://api.openai.com/v1" }).model("gpt-5"),
-      OpenAICompatibleResponses.configure({ provider: "xai", baseURL: "https://api.x.ai/v1" }).model("grok-4.6"),
+      openai.model("gpt-5", { api: "chat-completions" }),
+      xai.model("grok-4.6", { api: "chat-completions" }),
+      Azure.azure({ apiKey: "test", resourceName: "test" }).model("deployment", { api: "responses" }),
+      OpenAICompatibleResponses.openaiCompatibleResponses({
+        provider: "openai",
+        baseURL: "https://api.openai.com/v1",
+      }).model("gpt-5"),
+      OpenAICompatibleResponses.openaiCompatibleResponses({ provider: "xai", baseURL: "https://api.x.ai/v1" }).model(
+        "grok-4.6",
+      ),
     ]) {
       expect(OpenAI.supportsWebSearch(model)).toBe(false)
       expect(XAI.supportsWebSearch(model)).toBe(false)
@@ -54,13 +69,13 @@ describe("native hosted web search", () => {
       it.effect("lowers typed search and local tools to the HTTP request without losing options", () =>
         Effect.gen(function* () {
           const calls = yield* Ref.make(0)
-          yield* LLMClient.generate(
+          yield* generateResponse(
             ai.request({
               model: provider.model,
               prompt: "Search the web",
               tools: [provider.tool, local],
               toolChoice: "auto",
-              providerOptions: { parallelToolCalls: false },
+              native: { parallelToolCalls: false },
             }),
           ).pipe(
             Effect.provide(
@@ -109,7 +124,7 @@ describe("native hosted web search", () => {
               model: provider.model,
               prompt: "Search",
               tools: [provider.tool],
-              toolChoice: ToolChoice.named("web_search"),
+              toolChoice: { type: "tool", name: "web_search" },
             }),
           )
           expect(named.body.tool_choice).toEqual({ type: "web_search" })
@@ -118,7 +133,7 @@ describe("native hosted web search", () => {
               model: provider.model,
               prompt: "Read",
               tools: [provider.tool, local],
-              toolChoice: ToolChoice.named("read"),
+              toolChoice: { type: "tool", name: "read" },
             }),
           )
           expect(namedLocal.body.tool_choice).toEqual({ type: "function", name: "read" })
@@ -127,7 +142,7 @@ describe("native hosted web search", () => {
               model: provider.model,
               prompt: "Search",
               tools: [provider.tool, local],
-              providerOptions: { allowedTools: { toolNames: ["web_search", "read"], mode: "required" } },
+              native: { allowedTools: { toolNames: ["web_search", "read"], mode: "required" } },
             }),
           )
           expect(allowed.body.tool_choice).toEqual({
@@ -146,7 +161,7 @@ describe("native hosted web search", () => {
               model: LanguageModel.update(provider.model, { capabilities: { tools: { freeform: ["text"] } } }),
               prompt: "Search then read",
               tools: [provider.tool, custom],
-              providerOptions: { allowedTools: { toolNames: [provider.tool.name, custom.name], mode: "required" } },
+              native: { allowedTools: { toolNames: [provider.tool.name, custom.name], mode: "required" } },
             }),
           )
           expect(prepared.body.tools).toMatchObject([{ type: "web_search" }, { type: "custom", name: "read" }])
@@ -184,7 +199,7 @@ describe("native hosted web search", () => {
               model: provider.model,
               prompt: "Search",
               tools: [local, tool],
-              toolChoice: ToolChoice.named(tool.name),
+              toolChoice: { type: "tool", name: tool.name },
             }),
           )
           expect(named.body.tool_choice).toEqual({ type: "web_search" })
@@ -193,7 +208,7 @@ describe("native hosted web search", () => {
               model: provider.model,
               prompt: "Search",
               tools: [local, tool],
-              providerOptions: { allowedTools: { toolNames: [tool.name, local.name], mode: "required" } },
+              native: { allowedTools: { toolNames: [tool.name, local.name], mode: "required" } },
             }),
           )
           expect(allowed.body.tool_choice).toEqual({
@@ -206,9 +221,9 @@ describe("native hosted web search", () => {
 
       it.effect("retains a hosted search error before a failed response terminates the stream", () =>
         Effect.gen(function* () {
-          const events = yield* Ref.make<LLMEvent[]>([])
+          const events = yield* Ref.make<StreamEvent[]>([])
           const error = { code: "search_failed", message: "Search unavailable" }
-          const failure = yield* LLMClient.stream(
+          const failure = yield* protocolStream(
             ai.request({ model: provider.model, prompt: "Search", tools: [provider.tool] }),
           ).pipe(
             Stream.runForEach((event) => Ref.update(events, (values) => [...values, event])),
@@ -229,10 +244,10 @@ describe("native hosted web search", () => {
             Effect.flip,
           )
           const received = yield* Ref.get(events)
-          expect(received.filter(LLMEvent.is.toolResult)).toMatchObject([
+          expect(received.filter((event) => event.type === "tool-result")).toMatchObject([
             { id: "ws_failed", providerExecuted: true, result: { type: "error", value: error } },
           ])
-          expect(received.filter(LLMEvent.is.finish)).toEqual([])
+          expect(received.filter((event) => event.type === "finish")).toEqual([])
           expect(failure.reason._tag).toBe("ProviderInternal")
         }),
       )
@@ -245,7 +260,7 @@ describe("native hosted web search", () => {
             status: "completed",
             action: { type: "search", query: "news" },
           }
-          const response = yield* LLMClient.generate(
+          const response = yield* generateResponse(
             ai.request({ model: provider.model, prompt: "Search", tools: [provider.tool] }),
           ).pipe(
             Effect.provide(
@@ -257,16 +272,16 @@ describe("native hosted web search", () => {
               ),
             ),
           )
-          expect(response.events.filter(LLMEvent.is.toolCall)).toMatchObject([
+          expect(response.events.filter((event) => event.type === "tool-call")).toMatchObject([
             {
               name: "web_search",
               id: "ws_1",
               input: item.action,
               providerExecuted: true,
-              providerMetadata: { [provider.id]: { itemId: "ws_1" } },
+              native: { [provider.id]: { itemId: "ws_1" } },
             },
           ])
-          expect(response.events.filter(LLMEvent.is.toolResult)).toMatchObject([
+          expect(response.events.filter((event) => event.type === "tool-result")).toMatchObject([
             {
               name: "web_search",
               id: "ws_1",
@@ -287,12 +302,12 @@ describe("native hosted web search", () => {
           Effect.gen(function* () {
             const checkpoint = yield* Ref.make<ChannelCheckpoint | undefined>(undefined)
             const run = (messages: Message[]) =>
-              LLMClient.generate(
+              generateResponse(
                 ai.request({
                   model: provider.model,
                   messages,
                   tools: [provider.tool, local],
-                  providerOptions: { store },
+                  native: { store },
                 }),
                 {
                   webSocket: {
@@ -335,8 +350,8 @@ describe("native hosted web search", () => {
   }
 
   for (const [name, model] of [
-    ["OpenAI", openai.chat("gpt-5")],
-    ["xAI", xai.chat("grok-4.6")],
+    ["OpenAI", openai.model("gpt-5", { api: "chat-completions" })],
+    ["xAI", xai.model("grok-4.6", { api: "chat-completions" })],
   ] as const) {
     it.effect(`${name} Chat preserves function tools and rejects other unsupported native definitions`, () =>
       Effect.gen(function* () {
@@ -345,8 +360,8 @@ describe("native hosted web search", () => {
             model,
             prompt: "Read",
             tools: [local],
-            toolChoice: ToolChoice.named("read"),
-            providerOptions: { reasoningEffort: "low" },
+            toolChoice: { type: "tool", name: "read" },
+            native: { reasoningEffort: "low" },
           }),
         )
         expect(prepared.body.tools).toMatchObject([
@@ -374,16 +389,16 @@ describe("native hosted web search", () => {
   for (const [name, model, tool] of [
     ["xAI tool on OpenAI", providers[0].model, XAI.webSearch()],
     ["OpenAI tool on xAI", providers[1].model, OpenAI.webSearch()],
-    ["OpenAI Chat", openai.chat("gpt-5"), OpenAI.webSearch()],
-    ["xAI Chat", xai.chat("grok-4.6"), XAI.webSearch()],
+    ["OpenAI Chat", openai.model("gpt-5", { api: "chat-completions" }), OpenAI.webSearch()],
+    ["xAI Chat", xai.model("grok-4.6", { api: "chat-completions" }), XAI.webSearch()],
     [
       "Azure Responses",
-      Azure.configure({ apiKey: "test", resourceName: "test" }).responses("deployment"),
+      Azure.azure({ apiKey: "test", resourceName: "test" }).model("deployment", { api: "responses" }),
       OpenAI.webSearch(),
     ],
     [
       "OpenAI-compatible Responses",
-      OpenAICompatibleResponses.configure({
+      OpenAICompatibleResponses.openaiCompatibleResponses({
         apiKey: "test",
         provider: "openai",
         baseURL: "https://api.openai.com/v1",
@@ -392,9 +407,11 @@ describe("native hosted web search", () => {
     ],
     [
       "xAI-compatible Responses",
-      OpenAICompatibleResponses.configure({ apiKey: "test", provider: "xai", baseURL: "https://api.x.ai/v1" }).model(
-        "grok-4.6",
-      ),
+      OpenAICompatibleResponses.openaiCompatibleResponses({
+        apiKey: "test",
+        provider: "xai",
+        baseURL: "https://api.x.ai/v1",
+      }).model("grok-4.6"),
       XAI.webSearch(),
     ],
   ] as const) {

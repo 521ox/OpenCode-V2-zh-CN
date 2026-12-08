@@ -171,6 +171,59 @@ test("prompt footer can hide details", async () => {
   }
 })
 
+test("prompt footer can hide shortcut hints", async () => {
+  const color = RGBA.fromInts(200, 200, 200)
+  const context = {
+    location: { directory: "/workspace" },
+    theme: { text: { base: color, muted: color } },
+    keymap: {
+      shortcuts: (id: string) => {
+        if (id === "command.palette.show") return ["ctrl+p"]
+        if (id === "agent.cycle") return ["shift+tab"]
+        return []
+      },
+    },
+    client: { rpc: () => ({ get: () => Promise.resolve(null), events: { on: () => () => {} } }) },
+    data: {
+      on: () => () => {},
+      session: {
+        family: () => ["session"],
+        status: () => "idle",
+        get: () => ({ id: "session", location: { directory: "/workspace" } }),
+        cost: () => 0,
+        message: { list: () => [] },
+      },
+      job: { list: () => [] },
+      shell: { list: () => [] },
+      location: { model: { list: () => [] } },
+    },
+  } as unknown as Context
+  const [hints, setHints] = createSignal(true)
+  const app = await testRender(
+    () => (
+      <TestI18n>
+        <box width="100%" flexDirection="row" justifyContent="space-between" gap={2}>
+          <PromptFooter context={context} sessionID="session" mode="normal" showDetails={true} hints={hints()} />
+        </box>
+      </TestI18n>
+    ),
+    { width: 80, height: 1 },
+  )
+
+  try {
+    await app.renderOnce()
+    expect(app.captureCharFrame()).toContain("shift+tab agents")
+    expect(app.captureCharFrame()).toContain("ctrl+p commands")
+
+    setHints(false)
+    await app.renderOnce()
+    expect(app.captureCharFrame()).not.toContain("shift+tab agents")
+    expect(app.captureCharFrame()).not.toContain("ctrl+p commands")
+  } finally {
+    app.renderer.destroy()
+  }
+})
+
 test.each(["en", "zh"] as const)("prompt footer shows the session's goal and opens it in %s", async (locale) => {
   const label = locale === "en" ? "goal" : "目标"
   const paused = locale === "en" ? "goal paused" : "目标已暂停"
@@ -323,7 +376,7 @@ test.each([
     await app.renderOnce()
     expect(app.captureCharFrame()).toContain(`ctrl+j ${status}`)
     await app.mockMouse.click(2, 0)
-    expect(dispatched).toEqual([["session.child.first", "scripts"]])
+    expect(dispatched).toEqual([["session.child.first", "subagents"]])
   } finally {
     app.renderer.destroy()
   }

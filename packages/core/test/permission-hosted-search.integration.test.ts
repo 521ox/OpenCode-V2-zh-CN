@@ -2,7 +2,7 @@ import { expect } from "bun:test"
 import { Context, Effect, Layer, Schema } from "effect"
 import { Document, Event, Info } from "@opencode/schema/config"
 import { ConfigPolicy } from "@opencode/schema/config/policy"
-import { OpenAI } from "@opencode/ai/providers"
+import { openai } from "@opencode/ai/providers/openai"
 import { ToolDefinition } from "@opencode/ai/effect"
 import { Agent } from "@opencode/core/agent"
 import { Bus } from "@opencode/core/bus"
@@ -54,7 +54,7 @@ const setup = Effect.gen(function* () {
   const select = HostedWebSearch.select({
     ...input,
     kind: "primary",
-    model: OpenAI.routes[0]!.model({ id: "fixture", provider: "openai" }),
+    model: openai().model("fixture", { api: "responses" }),
     tools: new Map([
       ["websearch", ToolDefinition.make({ name: "websearch", description: "local", inputSchema: { type: "object" } })],
     ]),

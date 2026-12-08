@@ -42,6 +42,80 @@ a public release. Documentation-only and other non-sync merges do not qualify.
 The dated records below describe earlier local deliveries and their evidence;
 their task-specific no-publication statements do not replace this current PR flow.
 
+## December 9 synchronization — candidate verification
+
+[Issue #27](https://github.com/521ox/OpenCode-V2-zh-CN/issues/27) freezes 713
+official `dev` commits (`6d27c5d080396d4ae1709a6aa7630862138cb826` through
+`383873d1b2f0f0d93e9efd69e047176ce7f79867`). The integration starts at
+`559fa1dfab63cf1ccf74d50482098d39c533d34e`. Source is 2.4.6, with Bun
+`1.4.4+38afee6c8`. The manual fork release suggests `2.4.6-zhcn.1`; the
+integration owner rechecks its availability for the accepted protected merge.
+
+- Keep bilingual CLI, Mini and TUI chrome, including completion-title navigation,
+  group visibility and localized settings. The official picker no longer has a
+  separate experimental speed selector. `run` retains cwd-relative attachments
+  and adopts upstream cancellation during stdin and attachment preparation.
+- Keep native execution, immediate-parent full child reports and primary-only
+  working memory. The official durable Session event projector records creation
+  directories; the registry is generated with the same fork migration ID.
+- The built-in managed policy is evaluated by the upstream Permission owner.
+  Hosted search checks live blanket permission at that owner, including the new
+  tool-auto policy; other evaluation hooks can still withhold it. A private
+  capability carried by the native provider API distinguishes those endpoints
+  from compatible hosts without using display names, URLs or shared API names.
+  Core strips stale hosted declarations and keeps auxiliary requests provider-safe.
+- The two official publishing and two triage workflows remain absent on the
+  fork. The upstream test workflow retains its official-repository and upstream
+  branch guards. The two required fork jobs and manual release authority remain.
+  The separate Rust CLI preview is outside this delivery.
+
+The frozen hoisted install, canonical migration generation and check, Protocol
+and Client generation, and fork workflow actionlint passed locally. Focused
+offline checks exercised Responses wire requests and checkpoint behavior, native
+execution, hosted permission and working-memory boundaries, and rendered TUI
+navigation. Both required checks passed on the build source in
+[run 48115698009](https://github.com/521ox/OpenCode-V2-zh-CN/actions/runs/48115698009).
+Final-head checks and independent review are tracked in
+[PR #28](https://github.com/521ox/OpenCode-V2-zh-CN/pull/28).
+
+The root check passed lint and stopped on six Site test imports of package-local
+SolidStart internals under the hoisted installation. The same six diagnostics
+reproduce on the frozen official Site source with the integrated dependencies.
+
+The initial independent review (`ses_da947f604ffeTqiMCXW01aLWHP`) rejected
+`72e02283e18eea1b72c0d215ab0daa80ce7fe667` on two integration findings.
+Managed blanket authorization now uses the existing platform-aware matcher;
+request preparation again shares the upstream `MediaLimit` dependency with the
+runner. Both regressions failed on the reviewed source and passed after the
+repair. The real runner graph applied the learned cap on retry, passed the next
+turn at the trigger and retained the original images in history. The policy,
+hosted-search, model-request, working-memory and compaction checks passed on
+Windows. Core `typecheck:tsc`, scoped formatting and root lint passed; the root
+check still stops at the six Site type errors above.
+
+Build source `de094f675f7f4dc9d9f1aa33a0ee5d3b750bf5d3` produced Windows x64
+`2.4.6-custom-lite.20261209.2` with the official Bun build, `latest` storage
+channel and embedded WebUI. Length: 276,634,624 bytes; SHA256:
+`4b14e01b731e65925e0269dcffe252d392cc88a6c7e0a321f84e08d05a95c69f`.
+Native architecture and artifact scans passed. Captured version, embedded Bun
+`1.4.4+38afee6c8`, English and Chinese `--help` and `run --help`, and the cold
+Chinese default passed under private profiles. The original `.1` build from
+`1673697dcab142c2aa82fc4865f56bffdacc6f59` is rejected for export. Its
+[integration receipt](https://github.com/521ox/OpenCode-V2-zh-CN/pull/28#issuecomment-7525082517)
+is historical evidence for `.1` only. See PR #28 for the separate `.2` compiled
+smoke and forward-upgrade receipt. Synthetic compatibility checks do not establish
+compatibility for arbitrary user databases, unfinished history, downgrade or
+live providers.
+
+The upstream blob migrations are retained unchanged. In a separate disposable
+test of the real migration and SQLite, a one-time injected read failure left the
+video file bytes intact but made the old blob ID unreadable after restoring reads
+and rerunning the migration runner. This was not a physical Windows lock or a
+full process restart. The accepted residual concerns recently generated videos,
+not ordinary chats, tool text or pasted images. The `2.4.6-zhcn.1` release notes
+warn upgraders to save separate copies before first opening the new version and
+link the open [upstream report #69191](https://github.com/anomalyco/opencode/issues/69191).
+
 ## November 30 synchronization — candidate
 
 [Issue #24](https://github.com/521ox/OpenCode-V2-zh-CN/issues/24) freezes 65

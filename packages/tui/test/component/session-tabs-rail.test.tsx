@@ -61,7 +61,7 @@ test("compact rail renders and controls session tabs", async () => {
         </ConfigProvider>
       </TestTuiContexts>
     ),
-    { width: 80, height: 24 },
+    { width: 80, height: 24, targetFps: 60 },
   )
 
   try {
