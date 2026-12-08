@@ -47,18 +47,20 @@ export function allowsAllToolResources(
   action: "tool.use" | "experimental.tool.auto",
   tool: string,
 ) {
-  const relevant = policies.filter((policy) => policy.action === action)
-  const blanket = relevant.findLastIndex(
-    (policy) => policy.effect === "allow" && (policy.resource === "*" || policy.resource === `${tool}:*`),
-  )
-  return !relevant.slice(blanket + 1).some((policy) => {
-    if (policy.effect !== "deny") return false
+  const ignoreCase = ignoresCase(tool)
+  const deciding = policies.findLast((policy) => {
+    if (policy.action !== action) return false
+    if (policy.resource === "*") return true
     const colon = policy.resource.indexOf(":")
-    if (colon < 0) return true
-    // A wildcard can cross the colon into a query. Only a literal unrelated tool is disjoint.
+    if (colon < 0) return policy.effect === "deny"
     const pattern = policy.resource.slice(0, colon)
-    return pattern.includes("*") || pattern.includes("?") || pattern === tool
+    // A wildcard can cross the colon into a query, so it cannot prove a denial is disjoint.
+    if (pattern.includes("*") || pattern.includes("?")) return policy.effect === "deny"
+    return (
+      Wildcard.match(tool, pattern, ignoreCase) && (policy.effect === "deny" || policy.resource.slice(colon) === ":*")
+    )
   })
+  return deciding?.effect !== "deny"
 }
 
 export interface ToolRequest {

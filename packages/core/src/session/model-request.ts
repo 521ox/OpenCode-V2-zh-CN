@@ -711,5 +711,6 @@ export const node = makeLocationNode({
     WebSearch.node,
     Environment.node,
     Flag.node,
+    MediaLimit.node,
   ],
 })

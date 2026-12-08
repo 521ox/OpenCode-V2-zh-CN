@@ -86,6 +86,32 @@ const evaluate = (
   return { effect, message: undefined }
 }
 
+describe("ManagedPolicy blanket tool decisions", () => {
+  it.effect("uses the same platform matching as resource-specific policy", () =>
+    Effect.sync(() => {
+      for (const action of ["tool.use", "experimental.tool.auto"] as const) {
+        const policies = [{ action, resource: "LOOKUP:restricted", effect: "deny" as const }]
+        const expected = process.platform === "win32" ? (action === "tool.use" ? "deny" : "ask") : undefined
+        expect(ManagedPolicy.toolPolicy(policies, { action: "lookup", resources: ["restricted"] })?.effect).toBe(
+          expected,
+        )
+        expect(ManagedPolicy.allowsAllToolResources(policies, action, "lookup")).toBe(expected === undefined)
+        expect(ManagedPolicy.allowsAllToolResources(policies, action, "other")).toBe(true)
+        expect(
+          ManagedPolicy.allowsAllToolResources(
+            [
+              { action, resource: "*", effect: "deny" },
+              { action, resource: "LOOKUP:*", effect: "allow" },
+            ],
+            action,
+            "lookup",
+          ),
+        ).toBe(process.platform === "win32")
+      }
+    }),
+  )
+})
+
 describe("ConfigPolicyPlugin.Plugin", () => {
   it.effect("preserves last-match precedence for tool.use without granting approvals", () =>
     Effect.sync(() => {
