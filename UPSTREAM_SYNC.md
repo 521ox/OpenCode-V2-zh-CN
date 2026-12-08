@@ -42,7 +42,7 @@ a public release. Documentation-only and other non-sync merges do not qualify.
 The dated records below describe earlier local deliveries and their evidence;
 their task-specific no-publication statements do not replace this current PR flow.
 
-## December 9 synchronization — draft candidate
+## December 9 synchronization — candidate verification
 
 [Issue #27](https://github.com/521ox/OpenCode-V2-zh-CN/issues/27) freezes 713
 official `dev` commits (`6d27c5d080396d4ae1709a6aa7630862138cb826` through
@@ -73,12 +73,37 @@ The frozen hoisted install, canonical migration generation and check, Protocol
 and Client generation, and fork workflow actionlint passed locally. Focused
 offline checks exercised Responses wire requests and checkpoint behavior, native
 execution, hosted permission and working-memory boundaries, and rendered TUI
-navigation. Compiled artifact identity, protected CI, upgrade evidence and
-independent review are reported in the sync PR as they become available.
+navigation. Both required checks passed on the build source in
+[run 48115698009](https://github.com/521ox/OpenCode-V2-zh-CN/actions/runs/48115698009).
+Final-head checks and independent review are tracked in
+[PR #28](https://github.com/521ox/OpenCode-V2-zh-CN/pull/28).
 
 The root check passed lint and stopped on six Site test imports of package-local
 SolidStart internals under the hoisted installation. The same six diagnostics
 reproduce on the frozen official Site source with the integrated dependencies.
+
+The two-parent merge `1673697dcab142c2aa82fc4865f56bffdacc6f59` produced the
+private Windows x64 candidate `2.4.6-custom-lite.20261209.1` using the official Bun
+build, the `latest` storage channel and embedded WebUI. The executable is
+276,635,136 bytes, SHA256
+`8b7446f80c497757e0b90cd394b1ec4aeeddfee6b1f30ab086504ab4cbfbd208`.
+The [integration receipt](https://github.com/521ox/OpenCode-V2-zh-CN/pull/28#issuecomment-7525082517)
+records the maintained compiled service smoke (auth, WebUI, MCP, plugin discovery,
+election and owned shutdown) and forward upgrade of an isolated default database
+from the previous accepted executable. Both synthetic sessions and all six
+messages, including completed tools and compaction, remained readable. Migration
+journal rows grew from 66 to 75 with the previous IDs and completion timestamps
+intact; SQLite `quick_check` passed. This does not establish compatibility for
+arbitrary user databases, unfinished history, downgrade or live providers.
+
+The upstream blob migrations are retained unchanged. In a separate disposable
+test of the real migration and SQLite, a one-time injected read failure left the
+video file bytes intact but made the old blob ID unreadable after restoring reads
+and rerunning the migration runner. This was not a physical Windows lock or a
+full process restart. The accepted residual concerns recently generated videos,
+not ordinary chats, tool text or pasted images. The `2.4.6-zhcn.1` release notes
+warn upgraders to save separate copies before first opening the new version and
+link the open [upstream report #69191](https://github.com/anomalyco/opencode/issues/69191).
 
 ## November 30 synchronization — candidate
 

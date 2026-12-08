@@ -250,6 +250,17 @@ jobs:
           cat >"$RUNNER_TEMP/release-notes.md" <<EOF
           ## OpenCode V2 zh-CN enhanced CLI $RELEASE_VERSION
 
+          EOF
+          if [ "$RELEASE_VERSION" = "2.4.6-zhcn.1" ]; then
+            cat >>"$RUNNER_TEMP/release-notes.md" <<'EOF'
+          > [!WARNING]
+          > **升级前请另存近期生成的视频。** 从上一版社区版升级时，如需保留这些视频，请在首次打开新版前导出或另存到 OpenCode 之外。迁移时若发生临时读取错误，即使文件仍在，旧视频 ID 或链接也可能失效。此问题不涉及普通聊天、工具文本或粘贴的图片。详见[上游 #69191](https://github.com/anomalyco/opencode/issues/69191)。
+          >
+          > **Save recently generated videos before upgrading.** If upgrading from the previous fork release, export or save a separate copy outside OpenCode before first opening the new version. A temporary read error during migration can break old video IDs or links even when the files remain on disk. This issue does not affect ordinary chats, tool text, or pasted images. See [upstream #69191](https://github.com/anomalyco/opencode/issues/69191).
+
+          EOF
+          fi
+          cat >>"$RUNNER_TEMP/release-notes.md" <<EOF
           An independent community-enhanced edition of OpenCode, not an official
           OpenCode release. Source commit: \`$GITHUB_SHA\`.
 
