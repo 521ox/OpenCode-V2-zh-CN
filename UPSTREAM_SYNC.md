@@ -82,19 +82,30 @@ The root check passed lint and stopped on six Site test imports of package-local
 SolidStart internals under the hoisted installation. The same six diagnostics
 reproduce on the frozen official Site source with the integrated dependencies.
 
-The two-parent merge `1673697dcab142c2aa82fc4865f56bffdacc6f59` produced the
-private Windows x64 candidate `2.4.6-custom-lite.20261209.1` using the official Bun
-build, the `latest` storage channel and embedded WebUI. The executable is
-276,635,136 bytes, SHA256
-`8b7446f80c497757e0b90cd394b1ec4aeeddfee6b1f30ab086504ab4cbfbd208`.
-The [integration receipt](https://github.com/521ox/OpenCode-V2-zh-CN/pull/28#issuecomment-7525082517)
-records the maintained compiled service smoke (auth, WebUI, MCP, plugin discovery,
-election and owned shutdown) and forward upgrade of an isolated default database
-from the previous accepted executable. Both synthetic sessions and all six
-messages, including completed tools and compaction, remained readable. Migration
-journal rows grew from 66 to 75 with the previous IDs and completion timestamps
-intact; SQLite `quick_check` passed. This does not establish compatibility for
-arbitrary user databases, unfinished history, downgrade or live providers.
+The initial independent review (`ses_da947f604ffeTqiMCXW01aLWHP`) rejected
+`72e02283e18eea1b72c0d215ab0daa80ce7fe667` on two integration findings.
+Managed blanket authorization now uses the existing platform-aware matcher;
+request preparation again shares the upstream `MediaLimit` dependency with the
+runner. Both regressions failed on the reviewed source and passed after the
+repair. The real runner graph applied the learned cap on retry, passed the next
+turn at the trigger and retained the original images in history. The policy,
+hosted-search, model-request, working-memory and compaction checks passed on
+Windows. Core `typecheck:tsc`, scoped formatting and root lint passed; the root
+check still stops at the six Site type errors above.
+
+Build source `de094f675f7f4dc9d9f1aa33a0ee5d3b750bf5d3` produced Windows x64
+`2.4.6-custom-lite.20261209.2` with the official Bun build, `latest` storage
+channel and embedded WebUI. Length: 276,634,624 bytes; SHA256:
+`4b14e01b731e65925e0269dcffe252d392cc88a6c7e0a321f84e08d05a95c69f`.
+Native architecture and artifact scans passed. Captured version, embedded Bun
+`1.4.4+38afee6c8`, English and Chinese `--help` and `run --help`, and the cold
+Chinese default passed under private profiles. The original `.1` build from
+`1673697dcab142c2aa82fc4865f56bffdacc6f59` is rejected for export. Its
+[integration receipt](https://github.com/521ox/OpenCode-V2-zh-CN/pull/28#issuecomment-7525082517)
+is historical evidence for `.1` only. See PR #28 for the separate `.2` compiled
+smoke and forward-upgrade receipt. Synthetic compatibility checks do not establish
+compatibility for arbitrary user databases, unfinished history, downgrade or
+live providers.
 
 The upstream blob migrations are retained unchanged. In a separate disposable
 test of the real migration and SQLite, a one-time injected read failure left the
