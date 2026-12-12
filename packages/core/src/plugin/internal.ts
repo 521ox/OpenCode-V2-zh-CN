@@ -15,10 +15,12 @@ import { Provider } from "../provider.js"
 import { Command } from "../command.js"
 import { Config } from "../config.js"
 import { Credential } from "../credential.js"
+import { EnvSecret } from "../env-secret.js"
 import { aiClient } from "../effect/app-node-platform.js"
 import { ConfigAgentPlugin } from "../config/plugin/agent.js"
 import { ConfigCommandPlugin } from "../config/plugin/command.js"
 import { ConfigFormatterPlugin } from "../config/plugin/formatter.js"
+import { ConfigIdentityPlugin } from "../config/plugin/identity.js"
 import { ConfigInstructionPlugin } from "../config/plugin/instruction.js"
 import { ConfigMcpPlugin } from "../config/plugin/mcp.js"
 import { ConfigObservers } from "../config/plugin/observers.js"
@@ -44,6 +46,7 @@ import { LocationWatcherPolicy } from "../filesystem/location-watcher-policy.js"
 import { FSUtil } from "@opencode/util/fs-util"
 import { Global } from "@opencode/util/global"
 import { EffectFlock } from "@opencode/util/effect-flock"
+import { Identity } from "../identity.js"
 import { Image } from "../image.js"
 import { InstructionDiscovery } from "../instruction-discovery.js"
 import { Integration } from "../integration.js"
@@ -75,6 +78,7 @@ import { SkillDiscovery } from "../skill/discovery.js"
 import { Watcher } from "../filesystem/watcher.js"
 import { PatchTool } from "../tool/plugin/patch.js"
 import { EditTool } from "../tool/plugin/edit.js"
+import { EnvSecretTool } from "../tool/plugin/env-secret.js"
 import { GlobTool } from "../tool/plugin/glob.js"
 import { GrepTool } from "../tool/plugin/grep.js"
 import { ClassifyTool } from "../tool/plugin/classify.js"
@@ -89,8 +93,10 @@ import { QuestionTool } from "../tool/plugin/question.js"
 import { ReadTool } from "../tool/plugin/read.js"
 import { ArtifactTools } from "../tool/plugin/artifact.js"
 import { AutomationTools } from "../tool/plugin/automation.js"
+import { CrossSessionTools } from "../tool/plugin/cross-session.js"
 import { SessionInterruptTool } from "../tool/plugin/session-interrupt.js"
 import { CancelTool } from "../tool/plugin/cancel.js"
+import { WaitTool } from "../tool/plugin/wait.js"
 import { SessionSearchTools } from "../tool/plugin/session-search.js"
 import { ShellTool } from "../tool/plugin/shell.js"
 import { EnvironmentToolsTool } from "../tool/plugin/environment-tools.js"
@@ -121,6 +127,7 @@ import { GoalPlugin } from "./goal.js"
 import { ModelsDevPlugin } from "./models-dev.js"
 import { McpCodeModeDefaultsPlugin } from "./mcp-codemode-defaults.js"
 import { ProviderPlugins } from "./provider.js"
+import { ProviderRefresh } from "./provider/refresh.js"
 import { DynamicProviderPlugin } from "./provider/dynamic.js"
 import { OpencodePlugin } from "./provider/opencode.js"
 import { WebSearchPlugins } from "./websearch/index.js"
@@ -149,6 +156,7 @@ const nodes = [
   Command.node,
   Config.node,
   Credential.node,
+  EnvSecret.node,
   Bus.node,
   Environment.node,
   FileAccess.node,
@@ -164,6 +172,7 @@ const nodes = [
   EffectFlock.node,
   httpClient,
   httpFetch,
+  Identity.node,
   Image.node,
   InstructionDiscovery.node,
   Integration.node,
@@ -178,6 +187,7 @@ const nodes = [
   Permission.node,
   PluginHooks.node,
   Form.node,
+  ProviderRefresh.node,
   Reference.node,
   WebSearch.node,
   Ripgrep.node,
@@ -234,6 +244,7 @@ const pre = [
   VerbosityPlugin.Plugin,
   IdentityPlugin.Plugin,
   EditTool.Plugin,
+  EnvSecretTool.Plugin,
   GlobTool.Plugin,
   GrepTool.Plugin,
   ImageGenerateTool.Plugin,
@@ -247,8 +258,10 @@ const pre = [
   ArtifactTools.Plugin,
   AutomationTools.Plugin,
   CancelTool.Plugin,
+  WaitTool.Plugin,
   CdTool.Plugin,
   MachineTools.Plugin,
+  CrossSessionTools.Plugin,
   SessionInterruptTool.Plugin,
   SessionSearchTools.Plugin,
   ShellTool.Plugin,
@@ -281,6 +294,7 @@ const post = [
   ConfigSkillPlugin.CompatibilityPlugin,
   ConfigSkillPlugin.Plugin,
   McpSkillPlugin.Plugin,
+  ConfigIdentityPlugin.Plugin,
   ConfigProviderPlugin.Plugin,
   // Run the dynamic npm SDK loader after SDK, instance, and external plugins register their `sdk` hooks.
   DynamicProviderPlugin,

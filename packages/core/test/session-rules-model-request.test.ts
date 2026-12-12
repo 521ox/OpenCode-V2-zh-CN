@@ -31,7 +31,7 @@ const machines = testEffect(
   makePluginTestLayer(undefined, undefined, [Flag.node.replace(Flag.testLayer([], { overrides: "machines" }))]),
 )
 const transport = SessionModelTransport.Service.of({
-  bind: () => ({ execute: () => Effect.die("No model calls in rules tests") }),
+  context: () => Context.empty(),
   close: () => Effect.void,
   closeAll: Effect.void,
 })

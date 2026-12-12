@@ -1,6 +1,6 @@
 import { expect } from "bun:test"
 import { Effect } from "effect"
-import { ai, LanguageModel, ToolDefinition } from "../../src/effect.js"
+import { ai, ToolDefinition } from "../../src/effect.js"
 import { Azure } from "../../src/providers/azure.js"
 import { OpenAI } from "../../src/providers/openai.js"
 import { XAI } from "../../src/providers/xai.js"
@@ -44,7 +44,7 @@ for (const provider of providers) {
     Effect.gen(function* () {
       const result = yield* ai.compact(
         ai.request({
-          model: LanguageModel.update(provider.model, { provider: "configured-alias" }),
+          model: { ...provider.model, provider: "configured-alias" },
           prompt: "Keep the context",
           tools: [provider.tool, local],
           native: { parallelToolCalls: false },

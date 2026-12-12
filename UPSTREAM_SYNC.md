@@ -42,6 +42,41 @@ a public release. Documentation-only and other non-sync merges do not qualify.
 The dated records below describe earlier local deliveries and their evidence;
 their task-specific no-publication statements do not replace this current PR flow.
 
+## December 13 synchronization — candidate verification
+
+Issue #30 freezes OpenCode 2.5.1 at `ad91cbe50770a0aea3f6aa30b9833541f0c968b3`,
+510 official `dev` commits after `383873d1b2f0f0d93e9efd69e047176ce7f79867`.
+The merge starts at fork commit `a7ce4df257e0e06cfc021d922234002665957232`.
+The manual release suggests `2.5.1-zhcn.1` with Bun `1.4.4+38afee6c8`.
+
+- The Bun CLI and embedded WebUI retain Chinese and English terminal chrome,
+  native tools and authorization, shared Session working memory, and full reports
+  delivered to the immediate parent. Responses retains native compaction and the
+  resolved-route and permission checks for hosted search.
+- The official blob-hash migration now retries on the next start after a
+  recognized transient read error.
+  This covers a retry of a pending migration. It does not repair blob IDs from
+  an earlier migration that already completed. The old release warning remains
+  in the December 9 record.
+- The scheduled catalog bot and the Rust AI check and release workflows are
+  omitted on the fork. The upstream test workflow keeps its official-repository
+  guards. The two fork CI jobs and manual release entry remain in place.
+
+The first independent review rejected `1599381c18975ba177d72979e185c4dfb533e4cf`
+on two runtime findings. Full Code Mode `wait` now leaves queued child reports
+in the immediate parent's inbox and returns their delivery status alongside any
+ordinary job results. The final-step runner withholds hosted search before
+building the provider request, including when it allows `structured_output`.
+The source regressions cover a full queued report and both final-step modes on
+OpenAI and xAI Responses. Final independent review and the compiled candidate
+are tracked in PR #31.
+
+The second review closed the child-report finding and found that a configured
+Responses allowlist could still name hosted search after the final step removed
+its declaration. Native OpenAI and xAI Responses now intersect the effective
+allowlist with the final available tools. An empty intersection emits `none`
+when tools are still declared, and the default without an allowlist is unchanged.
+
 ## December 9 synchronization — candidate verification
 
 [Issue #27](https://github.com/521ox/OpenCode-V2-zh-CN/issues/27) freezes 713
