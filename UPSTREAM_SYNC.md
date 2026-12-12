@@ -53,7 +53,8 @@ The manual release suggests `2.5.1-zhcn.1` with Bun `1.4.4+38afee6c8`.
   native tools and authorization, shared Session working memory, and full reports
   delivered to the immediate parent. Responses retains native compaction and the
   resolved-route and permission checks for hosted search.
-- The official blob-hash migration now retries after an unexpected read error.
+- The official blob-hash migration now retries on the next start after a
+  recognized transient read error.
   This covers a retry of a pending migration. It does not repair blob IDs from
   an earlier migration that already completed. The old release warning remains
   in the December 9 record.

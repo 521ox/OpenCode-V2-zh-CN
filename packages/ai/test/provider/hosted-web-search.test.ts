@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test"
 import { Effect, Ref, Stream } from "effect"
-import { ai, LanguageModel, StreamEvent, Message, ToolDefinition } from "../../src/effect.js"
+import { ai, StreamEvent, Message, ToolDefinition } from "../../src/effect.js"
 import { Azure } from "../../src/providers/azure.js"
 import { OpenAI } from "../../src/providers/openai.js"
-import { OpenAICompatibleResponses } from "../../src/providers/openai-compatible-responses.js"
+import { OpenAICompatible } from "../../src/providers/openai-compatible.js"
 import { XAI } from "../../src/providers/xai.js"
 import { ProviderShared } from "../../src/protocols/shared.js"
 import type { ChannelCheckpoint } from "../../src/route/transport/index.js"
@@ -12,6 +12,7 @@ import { it } from "../lib/effect.js"
 import { dynamicResponse, fixedResponse } from "../lib/http.js"
 import { sseEvents } from "../lib/sse.js"
 import { generateResponse, protocolStream } from "../lib/response.js"
+import { session, through } from "../lib/websocket.js"
 
 const openai = OpenAI.openai({ apiKey: "test", baseURL: "https://openai.test/v1" })
 const xai = XAI.xai({ apiKey: "test", baseURL: "https://xai.test/v1" })
@@ -40,7 +41,7 @@ describe("native hosted web search", () => {
     expect(providers[0].model.api.name).toBe(providers[1].model.api.name)
     for (const provider of providers) {
       expect(provider.supports(provider.model)).toBe(true)
-      expect(provider.supports(LanguageModel.update(provider.model, { provider: "configured-alias" }))).toBe(true)
+      expect(provider.supports({ ...provider.model, provider: "configured-alias" })).toBe(true)
       expect(provider.tool.name).toBe("web_search")
       expect(provider.tool.native).toEqual({ [provider.id]: { type: "web_search" } })
       expect(provider.tool.inputSchema).toEqual({ type: "object", properties: {}, additionalProperties: false })
@@ -51,13 +52,13 @@ describe("native hosted web search", () => {
       openai.model("gpt-5", { api: "chat-completions" }),
       xai.model("grok-4.6", { api: "chat-completions" }),
       Azure.azure({ apiKey: "test", resourceName: "test" }).model("deployment", { api: "responses" }),
-      OpenAICompatibleResponses.openaiCompatibleResponses({
+      OpenAICompatible.openaiCompatible({
         provider: "openai",
         baseURL: "https://api.openai.com/v1",
-      }).model("gpt-5"),
-      OpenAICompatibleResponses.openaiCompatibleResponses({ provider: "xai", baseURL: "https://api.x.ai/v1" }).model(
-        "grok-4.6",
-      ),
+      }).model("gpt-5", { api: "responses" }),
+      OpenAICompatible.openaiCompatible({ provider: "xai", baseURL: "https://api.x.ai/v1" }).model("grok-4.6", {
+        api: "responses",
+      }),
     ]) {
       expect(OpenAI.supportsWebSearch(model)).toBe(false)
       expect(XAI.supportsWebSearch(model)).toBe(false)
@@ -106,7 +107,7 @@ describe("native hosted web search", () => {
         Effect.gen(function* () {
           const aliased = yield* compileRequest(
             ai.request({
-              model: LanguageModel.update(provider.model, { provider: "configured-alias" }),
+              model: { ...provider.model, provider: "configured-alias" },
               prompt: "Search",
               tools: [provider.tool],
             }),
@@ -158,7 +159,7 @@ describe("native hosted web search", () => {
           const custom = ToolDefinition.make({ ...local, freeform: { type: "text" } })
           const prepared = yield* compileRequest(
             ai.request({
-              model: LanguageModel.update(provider.model, { capabilities: { tools: { freeform: ["text"] } } }),
+              model: { ...provider.model, capabilities: { tools: { freeform: ["text"] } } },
               prompt: "Search then read",
               tools: [provider.tool, custom],
               native: { allowedTools: { toolNames: [provider.tool.name, custom.name], mode: "required" } },
@@ -248,7 +249,7 @@ describe("native hosted web search", () => {
             { id: "ws_failed", providerExecuted: true, result: { type: "error", value: error } },
           ])
           expect(received.filter((event) => event.type === "finish")).toEqual([])
-          expect(failure.reason._tag).toBe("ProviderInternal")
+          expect(failure.reason).toMatchObject({ _tag: "Provider", problem: "internal" })
         }),
       )
 
@@ -309,8 +310,10 @@ describe("native hosted web search", () => {
                   tools: [provider.tool, local],
                   native: { store },
                 }),
-                {
-                  webSocket: {
+                { webSocket: session },
+              ).pipe(
+                Effect.provideContext(
+                  through({
                     execute: (exchange) =>
                       Effect.gen(function* () {
                         const previous = yield* Ref.get(checkpoint)
@@ -338,9 +341,10 @@ describe("native hosted web search", () => {
                         yield* Ref.set(checkpoint, observation.checkpoint)
                         return { frames: Stream.fromIterable(frames), complete: Effect.void }
                       }),
-                  },
-                },
-              ).pipe(Effect.provide(dynamicResponse(() => Effect.die("Unexpected HTTP fallback"))))
+                  }),
+                ),
+                Effect.provide(dynamicResponse(() => Effect.die("Unexpected HTTP fallback"))),
+              )
             yield* run([Message.user("First")])
             yield* run([Message.user("First"), Message.user("Second")])
           }),
@@ -398,20 +402,20 @@ describe("native hosted web search", () => {
     ],
     [
       "OpenAI-compatible Responses",
-      OpenAICompatibleResponses.openaiCompatibleResponses({
+      OpenAICompatible.openaiCompatible({
         apiKey: "test",
         provider: "openai",
         baseURL: "https://api.openai.com/v1",
-      }).model("gpt-5"),
+      }).model("gpt-5", { api: "responses" }),
       OpenAI.webSearch(),
     ],
     [
       "xAI-compatible Responses",
-      OpenAICompatibleResponses.openaiCompatibleResponses({
+      OpenAICompatible.openaiCompatible({
         apiKey: "test",
         provider: "xai",
         baseURL: "https://api.x.ai/v1",
-      }).model("grok-4.6"),
+      }).model("grok-4.6", { api: "responses" }),
       XAI.webSearch(),
     ],
   ] as const) {

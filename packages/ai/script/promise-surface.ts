@@ -81,8 +81,8 @@ const PRIMITIVE_FLAGS =
 
 const isEffectPackage = (fileName: string) => /(?:^|[\\/])node_modules[\\/]effect[\\/]/.test(fileName)
 
-const isBuiltinLib = (fileName: string) =>
-  /(?:^|[\\/])node_modules[\\/](?:typescript[\\/]lib|@types[\\/](?:bun|node)|bun-types)[\\/]/.test(fileName)
+const isRuntimeLib = (fileName: string) =>
+  /(?:^|[\\/])node_modules[\\/](?:@types[\\/](?:bun|node)|bun-types)[\\/]/.test(fileName)
 
 const toPosix = (value: string) => value.split(path.sep).join("/")
 
@@ -105,6 +105,8 @@ interface Origin {
 
 export function createProgramScanner(program: ts.Program, root: string) {
   const checker = program.getTypeChecker()
+  // The TypeScript compatibility package can load its default libraries from a separate package.
+  const isBuiltinLib = (file: ts.SourceFile) => program.isSourceFileDefaultLibrary(file) || isRuntimeLib(file.fileName)
   const srcRoot = path.resolve(root, "src")
   const symbolCache = new Map<ts.Symbol, Origin | null>()
   const builtinCache = new Map<ts.Symbol, boolean>()
@@ -131,7 +133,7 @@ export function createProgramScanner(program: ts.Program, root: string) {
     const cached = builtinCache.get(sym)
     if (cached !== undefined) return cached
     const decls = resolveSymbol(sym).getDeclarations() ?? []
-    const result = decls.length > 0 && decls.some((decl) => isBuiltinLib(decl.getSourceFile().fileName))
+    const result = decls.some((decl) => isBuiltinLib(decl.getSourceFile()))
     builtinCache.set(sym, result)
     return result
   }
@@ -149,7 +151,7 @@ export function createProgramScanner(program: ts.Program, root: string) {
     const decls = target.getDeclarations() ?? []
     // Global built-ins (such as `Error`, which `effect/ErrorReporter` and `effect/Runtime` globally augment)
     // are standard JS types.
-    if (decls.length === 0 || decls.some((decl) => isBuiltinLib(decl.getSourceFile().fileName))) {
+    if (decls.length === 0 || decls.some((decl) => isBuiltinLib(decl.getSourceFile()))) {
       symbolCache.set(sym, null)
       return undefined
     }

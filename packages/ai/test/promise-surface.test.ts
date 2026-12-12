@@ -4,6 +4,7 @@ import ts from "typescript"
 import { createProgramScanner, formatLeaks } from "../script/promise-surface.js"
 
 const ROOT = path.resolve("/virtual/packages/ai")
+const DEFAULT_LIB = "node_modules/@typescript/old/lib/lib.es5.d.ts"
 
 function createVirtualScanner(files: Record<string, string>) {
   const normalized = new Map<string, string>(
@@ -15,7 +16,6 @@ function createVirtualScanner(files: Record<string, string>) {
     moduleResolution: ts.ModuleResolutionKind.NodeNext,
     strict: true,
     noEmit: true,
-    noLib: true,
     skipLibCheck: true,
     types: [],
   }
@@ -25,7 +25,7 @@ function createVirtualScanner(files: Record<string, string>) {
       if (content === undefined) return undefined
       return ts.createSourceFile(fileName, content, languageVersion, true)
     },
-    getDefaultLibFileName: () => path.resolve(ROOT, "node_modules/typescript/lib/lib.es5.d.ts"),
+    getDefaultLibFileName: () => path.resolve(ROOT, DEFAULT_LIB),
     writeFile: () => {},
     getCurrentDirectory: () => ROOT,
     getCanonicalFileName: (fileName) => fileName,
@@ -36,12 +36,13 @@ function createVirtualScanner(files: Record<string, string>) {
     directoryExists: () => true,
     getDirectories: () => [],
   }
-  const program = ts.createProgram([...normalized.keys()], options, host)
+  const rootFiles = [...normalized.keys()].filter((file) => file !== path.resolve(ROOT, DEFAULT_LIB))
+  const program = ts.createProgram(rootFiles, options, host)
   return createProgramScanner(program, ROOT)
 }
 
 const BASE_FILES: Record<string, string> = {
-  "node_modules/typescript/lib/lib.es5.d.ts": `
+  [DEFAULT_LIB]: `
     interface Array<T> { length: number }
     interface ReadonlyArray<T> { readonly length: number }
     interface Promise<T> { then<R>(onfulfilled?: (value: T) => R): Promise<R> }

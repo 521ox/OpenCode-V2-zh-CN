@@ -892,7 +892,7 @@ describe("WebSocket channel execution", () => {
       // Dispatch the entire burst before starting the consumer, as a single socket read can do.
       for (const frame of burst) socket.dispatchEvent(new MessageEvent("message", { data: frame }))
 
-      const received = yield* connection.messages.pipe(Stream.take(burst.length), Stream.runCollect)
+      const received = yield* connection.receive.pipe(Stream.take(burst.length), Stream.runCollect)
       expect(Array.from(received)).toEqual(burst)
     }),
   )
