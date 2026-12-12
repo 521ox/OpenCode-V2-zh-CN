@@ -6,7 +6,7 @@ This community-maintained edition of [OpenCode](https://github.com/anomalyco/ope
 
 [Features](#features) · [Download and verify](#downloads) · [Build from source](#build-from-source) · [Contribute](CONTRIBUTING.md)
 
-**[Download the CLI for Windows, macOS or Linux: v2.4.6-zhcn.1](https://github.com/521ox/OpenCode-V2-zh-CN/releases/tag/v2.4.6-zhcn.1)** (unsigned prerelease). Both x64 and ARM64 packages are available for each system, built from [this fork’s 2.4.6 source](https://github.com/521ox/OpenCode-V2-zh-CN/commit/2176ccc4400e888cb88fc1ae8ed1187a053de333).
+**[Download the CLI for Windows, macOS or Linux: v2.5.1-zhcn.1](https://github.com/521ox/OpenCode-V2-zh-CN/releases/tag/v2.5.1-zhcn.1)** (unsigned prerelease). Both x64 and ARM64 packages are available for each system, built from [this fork’s 2.5.1 source](https://github.com/521ox/OpenCode-V2-zh-CN/commit/e0dd42f2c0046b1e6dc864fe6bbf68189ba69f46).
 
 ## Features
 
