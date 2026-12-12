@@ -18,10 +18,11 @@ test.each([false, true])("merged registry upgrades existing history (rules alrea
       yield* db.run(sql`CREATE TABLE project (id text PRIMARY KEY, time_updated integer NOT NULL)`)
       yield* db.run(sql`INSERT INTO project VALUES ('project', 456)`)
       yield* db.run(
-        sql`CREATE TABLE session_v2 (id text PRIMARY KEY, parent_id text, project_id text, directory text, permission text)`,
+        sql`CREATE TABLE session_v2 (id text PRIMARY KEY, parent_id text, project_id text, directory text, permission text, time_updated integer)`,
       )
       yield* db.run(sql`INSERT INTO session_v2 VALUES
-        ('ses_root', NULL, 'project', '/moved', 'keep'), ('ses_child', 'ses_root', 'project', '/child', 'child-keep')`)
+        ('ses_root', NULL, 'project', '/moved', 'keep', 11), ('ses_child', 'ses_root', 'project', '/child', 'child-keep', 22)`)
+      yield* db.run(sql`CREATE TABLE session_inbox (id text PRIMARY KEY)`)
       yield* db.run(sql`CREATE TABLE event (aggregate_id text, seq integer, type text, data text)`)
       const creation = JSON.stringify({ sessionID: "ses_root", location: { directory: "/created" } })
       yield* db.run(sql`INSERT INTO event VALUES ('ses_root', 0, 'session.created.1', ${creation})`)
@@ -54,6 +55,18 @@ test.each([false, true])("merged registry upgrades existing history (rules alrea
         "20261119211416_machine",
         "20261120004954_machine-key",
         "20261123115523_space",
+        "20261125001949_artifact",
+        "20261125002931_artifact-provider",
+        "20261130201611_blob_catalog",
+        "20261201211559_inbox_wake_on_restart",
+        "20261202041631_blob_hash",
+        "20261202051500_blob_hash_cleanup",
+        "20261203211648_session_parent_time_updated",
+        "20261206024613_codemode_repl",
+        "20261206082423_codemode_repl_metadata",
+        "20261209143635_add_env_secret",
+        "20261209191917_session_media_blobs",
+        "20261210063519_automation_timeout",
       ])
       yield* DatabaseMigration.apply(db)
       expect(yield* db.get(sql`SELECT time_active FROM project`)).toEqual({ time_active: 456 })
@@ -69,6 +82,7 @@ test.each([false, true])("merged registry upgrades existing history (rules alrea
           permission: "child-keep",
           start_directory: null,
           time_busy: null,
+          time_updated: 22,
         },
         {
           id: "ses_root",
@@ -78,6 +92,7 @@ test.each([false, true])("merged registry upgrades existing history (rules alrea
           permission: "keep",
           start_directory: applied ? "/persisted-root" : "/created",
           time_busy: null,
+          time_updated: 11,
         },
       ])
       expect(yield* db.get(sql`SELECT * FROM event`)).toEqual({

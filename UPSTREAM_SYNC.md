@@ -42,6 +42,25 @@ a public release. Documentation-only and other non-sync merges do not qualify.
 The dated records below describe earlier local deliveries and their evidence;
 their task-specific no-publication statements do not replace this current PR flow.
 
+## December 13 synchronization — candidate verification
+
+Issue #30 freezes OpenCode 2.5.1 at `ad91cbe50770a0aea3f6aa30b9833541f0c968b3`,
+510 official `dev` commits after `383873d1b2f0f0d93e9efd69e047176ce7f79867`.
+The merge starts at fork commit `a7ce4df257e0e06cfc021d922234002665957232`.
+The manual release suggests `2.5.1-zhcn.1` with Bun `1.4.4+38afee6c8`.
+
+- The Bun CLI and embedded WebUI retain Chinese and English terminal chrome,
+  native tools and authorization, shared Session working memory, and full reports
+  delivered to the immediate parent. Responses retains native compaction and the
+  resolved-route and permission checks for hosted search.
+- The official blob-hash migration now retries after an unexpected read error.
+  This covers a retry of a pending migration. It does not repair blob IDs from
+  an earlier migration that already completed. The old release warning remains
+  in the December 9 record.
+- The scheduled catalog bot and the Rust AI check and release workflows are
+  omitted on the fork. The upstream test workflow keeps its official-repository
+  guards. The two fork CI jobs and manual release entry remain in place.
+
 ## December 9 synchronization — candidate verification
 
 [Issue #27](https://github.com/521ox/OpenCode-V2-zh-CN/issues/27) freezes 713

@@ -6,7 +6,8 @@ import {
   type Renderable,
   type ScrollBoxRenderable,
 } from "@opentui/core"
-import { useRenderer, useTerminalDimensions } from "@opentui/solid"
+import { useRenderer } from "@opentui/solid"
+import { useTerminalDimensions } from "../util/terminal-dimensions"
 import { batch, createEffect, createMemo, createResource, createSignal, on, onCleanup, Show } from "solid-js"
 import { useConfig } from "../config"
 import { useData } from "../context/data"
@@ -193,6 +194,7 @@ export function SessionFrame(props: { sessionID: string; verticalTabsWidth: numb
         title: rightPane() === "sidebar" ? t("main.sidebar.hide") : t("main.sidebar.show"),
         group: t("main.group.session"),
         palette: true,
+        bind: false,
         run: () => {
           toggleSidebar()
           dialog.clear()
@@ -205,6 +207,7 @@ export function SessionFrame(props: { sessionID: string; verticalTabsWidth: numb
               title: rightPane() === "terminal" ? t("main.terminal.hide") : t("main.terminal.show"),
               group: t("main.group.session"),
               palette: true as const,
+              bind: false as const,
               run: () => {
                 dialog.clear()
                 if (rightPane() === "terminal") {
@@ -227,6 +230,7 @@ export function SessionFrame(props: { sessionID: string; verticalTabsWidth: numb
               title: t("main.terminal.select"),
               group: t("main.group.session"),
               palette: true as const,
+              bind: false as const,
               run: () => {
                 dialog.clear()
                 if (fullscreen()) panels.close()
@@ -240,6 +244,7 @@ export function SessionFrame(props: { sessionID: string; verticalTabsWidth: numb
               title: t("main.terminal.close"),
               group: t("main.group.session"),
               palette: true as const,
+              bind: false as const,
               enabled: rightPane() === "terminal",
               run: () => {
                 dialog.clear()
@@ -252,6 +257,7 @@ export function SessionFrame(props: { sessionID: string; verticalTabsWidth: numb
               title: t("main.terminal.new"),
               group: t("main.group.session"),
               palette: true as const,
+              bind: false as const,
               slash: { name: "terminal" },
               run: async () => {
                 dialog.clear()
@@ -260,6 +266,16 @@ export function SessionFrame(props: { sessionID: string; verticalTabsWidth: numb
             },
           ]
         : []),
+    ],
+  }))
+
+  // The keys stay off while the media viewer covers the panes they would change.
+  Keymap.createLayer(() => ({
+    mode: "global",
+    enabled: () => !media.viewer(),
+    bindings: [
+      "session.sidebar.toggle",
+      ...(sessions.available() ? ["terminal.toggle", "terminal.select", "terminal.close", "session.terminal"] : []),
     ],
   }))
 

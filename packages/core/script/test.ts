@@ -1,5 +1,6 @@
 import fs from "fs/promises"
 import path from "path"
+import { leaksCredentials } from "../test/fixture/credentials"
 import { tmpdir } from "../test/fixture/tmpdir"
 
 const args = process.argv.slice(2)
@@ -23,19 +24,7 @@ async function createIsolatedEnv(prefix: string) {
   await fs.mkdir(temporary)
 
   const environment = {
-    ...Object.fromEntries(
-      Object.entries(process.env).filter(([name]) => {
-        if (process.env.RECORD === "true" && name === "OPENAI_API_KEY") return true
-        if (
-          /^(?:AWS|AZURE|GOOGLE|GCP|GCLOUD|VERTEX|OPENAI|ANTHROPIC|GEMINI|XAI|CLOUDFLARE|CF_AIG|SNOWFLAKE|AICORE|GITLAB|NPM_CONFIG)_/i.test(
-            name,
-          )
-        ) {
-          return false
-        }
-        return !/(?:^|_)(?:API_KEY|AUTHORIZATION|TOKEN|SECRET|PASSWORD|CREDENTIALS?)$/i.test(name)
-      }),
-    ),
+    ...Object.fromEntries(Object.entries(process.env).filter(([name]) => !leaksCredentials(name))),
     HOME: home,
     OPENCODE_TEST_HOME: home,
     XDG_CONFIG_HOME: path.join(home, ".config"),

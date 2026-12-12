@@ -37,11 +37,10 @@ export const layer = Layer.effect(
       : undefined
     let locale = resolveLocale(content?.locale)
 
-    const readJson = Effect.fnUntraced(function* () {
-      const text = yield* fs.readFileString(file).pipe(Effect.orElseSucceed(() => undefined))
-      if (text === undefined) return undefined
-      return parseRecord(text)
-    })
+    let last = merge(content)
+    const read = fs
+      .readFileString(file)
+      .pipe(Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed(undefined)))
 
     const write = Effect.fnUntraced(function* (text: string) {
       const temp = file + ".tmp"
@@ -66,9 +65,12 @@ export const layer = Layer.effect(
         ),
       )
     const load = Effect.fnUntraced(function* (migration?: Info) {
-      const info = merge(migration ?? Option.getOrUndefined(decode(yield* readJson())), content)
-      locale = resolveLocale(info.locale)
-      return info
+      if (migration) return merge(migration, content)
+      const text = yield* read
+      if (text === undefined) return merge(content)
+      const info = Option.getOrUndefined(decode(parseRecord(text)))
+      if (!info) return yield* Effect.fail(new Error("Invalid CLI config"))
+      return merge(info, content)
     })
 
     const get = Effect.fn("cli.config.get")(() =>
@@ -81,7 +83,9 @@ export const layer = Layer.effect(
           )
           if (migration?.cause)
             yield* Effect.logWarning("failed to persist migrated cli config", { cause: migration.cause })
-          return yield* load(migration?.info)
+          last = yield* load(migration?.info).pipe(Effect.orElseSucceed(() => last))
+          locale = resolveLocale(last.locale)
+          return last
         }),
       ),
     )
@@ -92,12 +96,12 @@ export const layer = Layer.effect(
           const migration = yield* migrate
           if (migration?.cause) return yield* Effect.failCause(migration.cause)
           const current = yield* load(migration?.info)
+          last = current
+          locale = resolveLocale(last.locale)
           const next = produce(current, update)
           const edits = changes(current, next)
           if (!edits.length) return current
-          const text = yield* fs
-            .readFileString(file)
-            .pipe(Effect.orElseSucceed(() => JSON.stringify({ $schema: SchemaURL }, null, 2)))
+          const text = (yield* read) ?? JSON.stringify({ $schema: SchemaURL }, null, 2)
           const updated = edits.reduce(
             (text, edit) =>
               applyEdits(
@@ -110,9 +114,9 @@ export const layer = Layer.effect(
           const config = Option.getOrUndefined(decode(parse(updated, errors, { allowTrailingComma: true })))
           if (errors.length || config === undefined) return yield* Effect.fail(new Error("Invalid CLI config update"))
           yield* write(updated.endsWith("\n") ? updated : updated + "\n")
-          const info = merge(config, content)
-          locale = resolveLocale(info.locale)
-          return info
+          last = merge(config, content)
+          locale = resolveLocale(last.locale)
+          return last
         }),
       ).pipe(Effect.mapError((cause) => new Error("Failed to update CLI config", { cause }))),
     )

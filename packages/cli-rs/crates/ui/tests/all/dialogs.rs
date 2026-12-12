@@ -224,6 +224,55 @@ fn a_release_frees_the_open_dialog_without_its_close_handler() {
     }
 }
 
+/// A fitting dialog finds its place in the next frame after it replaces another (TS #70034) or the terminal resizes,
+/// also when its panel keeps its height and whether or not a frame was drawn at each step. Its panel is `rows` plus a
+/// padding row; the label sits on the row after the top gap, or on row 0 once the dialog is tight.
+#[test]
+fn a_fitting_dialog_measures_itself_after_a_replace_or_resize() {
+    let open = |kit: &Kit, label: &'static str, rows: u32, fit: bool| {
+        kit.dialogs.replace(
+            move |cx| {
+                cx.dialogs.set_fit(fit);
+                View::new(&cx.app).height(rows).child(&Text::new(&cx.app, label))
+            },
+            None,
+            Default::default(),
+        );
+    };
+    // (the rows of the dialog it replaces and whether that one fits, rows, the terminal's heights, the label's row)
+    for ((before, fit), rows, heights, want) in [
+        ((20, false), 20, &[12][..], 0),
+        ((20, true), 20, &[12], 0),
+        // Tight at 20 rows, then 19 and a padding row.
+        ((20, true), 19, &[12], 0),
+        ((10, true), 10, &[12], 3),
+        ((10, false), 10, &[12, 11], 2),
+        ((10, false), 10, &[12, 10], 0),
+        // As tall as the one before, so the panel keeps its 11 rows until both resizes are laid out.
+        ((10, true), 10, &[12, 10, 9], 0),
+        ((10, false), 10, &[11, 12], 3),
+        ((20, true), 10, &[10, 12], 3),
+    ] {
+        for frames in [true, false] {
+            let kit = kit(60, heights[0]);
+            open(&kit, "BEFORE", before, fit);
+            kit.app.render();
+            open(&kit, "FITTING", rows, true);
+            for &height in &heights[1..] {
+                if frames {
+                    kit.app.render();
+                }
+                kit.app.resize(60, height);
+            }
+            let screen = kit.app.render().text();
+            let row = screen.lines().position(|line| line.contains("FITTING"));
+            let case = format!("{rows} rows after {before} (fit {fit}), {heights:?} high, frames {frames}");
+            assert_eq!(row, Some(want), "{case}:\n{screen}");
+            assert_eq!(kit.app.render().text(), screen, "{case} settles in one frame");
+        }
+    }
+}
+
 fn toasts(kit: &Kit) -> toast::Toasts {
     toast::Toasts::new(&kit.app, theme(), &kit.app.root())
 }
@@ -729,7 +778,10 @@ fn a_long_select_mounts_only_the_rows_near_the_view() {
     let options = (0..2_000)
         .map(|i| {
             let title = if i % 5 == 0 { format!("Item {i:04}\nmore") } else { format!("Item {i:04}") };
-            SelectOption::new(title, i).category(format!("Group {:03}", i / 7))
+            // Multi-line descriptions and headers take their rows too.
+            let header = if i / 7 % 4 == 0 { "\nmore" } else { "" };
+            let option = SelectOption::new(title, i).category(format!("Group {:03}{header}", i / 7));
+            if i % 3 == 0 { option.description("a\nb") } else { option }
         })
         .collect();
     let select = open_select(&kit, options);
@@ -767,6 +819,26 @@ fn a_long_select_mounts_only_the_rows_near_the_view() {
     kit.app.click(30, row);
     kit.app.advance(Duration::from_millis(1));
     assert_eq!(select.selected().unwrap().value, items[0]);
+}
+
+#[test]
+fn options_prepended_before_a_kept_selection_show_it_in_the_same_frame() {
+    let kit = kit(72, 30);
+    let slot = Rc::new(RefCell::new(None));
+    let handle = slot.clone();
+    let open = move |cx: &_| {
+        let mut props = SelectProps::new("Pick", numbered(30, |i| format!("Item {i:03}.")));
+        props.preserve_selection = true;
+        let (view, select) = select::select(cx, props);
+        *handle.borrow_mut() = Some(select);
+        view
+    };
+    kit.dialogs.replace(open, None, Default::default());
+    kit.app.render();
+    let options = (0..130).map(|i| SelectOption::new(format!("Item {i:03}."), (i + 30) % 130)).collect();
+    slot.take().unwrap().set_options(options);
+    let screen = kit.app.render().text();
+    assert!(screen.contains("Item 100."), "{screen}");
 }
 
 #[test]

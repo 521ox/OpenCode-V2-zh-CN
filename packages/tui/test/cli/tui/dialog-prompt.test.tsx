@@ -11,14 +11,9 @@ import type { Config } from "../../../src/config"
 import type { TuiKeybind } from "../../../src/config/keybind"
 import { TestTuiContexts } from "../../fixture/tui-environment"
 import { I18nProvider } from "../../../src/context/i18n"
+import { until } from "../../fixture/turn"
 
-async function wait(fn: () => boolean, timeout = 2000) {
-  const start = Date.now()
-  while (!fn()) {
-    if (Date.now() - start > timeout) throw new Error("timed out waiting for condition")
-    await Bun.sleep(10)
-  }
-}
+const wait = until
 
 async function mountPrompt(input: {
   root: string

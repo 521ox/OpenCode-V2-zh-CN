@@ -1,13 +1,13 @@
 import { describe, expect } from "bun:test"
-import { LanguageModel, Message, ToolDefinition } from "@opencode/ai/effect"
+import { Message, Provider, ToolDefinition } from "@opencode/ai/effect"
+import { Responses } from "@opencode/ai/apis"
 import { compileRequest } from "@opencode/ai/testing"
 import { Alibaba } from "@opencode/ai/providers/alibaba"
 import { azure } from "@opencode/ai/providers/azure"
 import { Meta } from "@opencode/ai/providers/meta"
 import { OpenAI } from "@opencode/ai/providers/openai"
-import { openaiCompatibleResponses } from "@opencode/ai/providers/openai-compatible-responses"
+import { openaiCompatible } from "@opencode/ai/providers/openai-compatible"
 import { xai } from "@opencode/ai/providers/xai"
-import { OpenAIResponses } from "@opencode/ai/internal/protocols"
 import { Agent } from "@opencode/schema/agent"
 import { Money } from "@opencode/schema/money"
 import { Session } from "@opencode/schema/session"
@@ -23,7 +23,7 @@ import { SessionRunnerModel } from "@opencode/core/session/runner/model"
 import { SessionMessage } from "@opencode/core/session/message"
 import { Tool } from "@opencode/core/tool"
 import { WebSearch } from "@opencode/core/websearch"
-import { DateTime, Effect, Schema } from "effect"
+import { Context, DateTime, Effect, Schema } from "effect"
 import { testEffect } from "./lib/effect"
 import { PluginTestLayer } from "./plugin/fixture"
 
@@ -46,7 +46,7 @@ const tools = new Map([
 ])
 const input = { kind: "primary" as const, model: native, sessionID: session.id, agent, tools }
 const transport = SessionModelTransport.Service.of({
-  bind: () => ({ execute: () => Effect.die("No live model calls") }),
+  context: () => Context.empty(),
   close: () => Effect.void,
   closeAll: Effect.void,
 })
@@ -214,8 +214,8 @@ describe("hosted search selection", () => {
   it.effect("leaves compatible, unknown, Chat and Azure routes on official local behavior", () =>
     Effect.gen(function* () {
       for (const model of [
-        openaiCompatibleResponses({ baseURL: "https://compatible.example.test/v1" }).model("gpt-5"),
-        LanguageModel.make({ id: "gpt-5", provider: "openai", api: OpenAIResponses.api }),
+        openaiCompatible({ baseURL: "https://compatible.example.test/v1" }).model("gpt-5", { api: "responses" }),
+        Provider.make({ id: "openai", apis: { language: Responses } })({ baseURL: "https://api.openai.com/v1" }).model("gpt-5"),
         OpenAI.openai().model("gpt-5", { api: "chat-completions" }),
         xai().model("grok", { api: "chat-completions" }),
         azure({ apiKey: "fixture", resourceName: "fixture" }).model("gpt-5", { api: "responses" }),
