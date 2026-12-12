@@ -6706,7 +6706,12 @@ describe("SessionRunnerLLM", () => {
       scenario(
         `${route.provider} omits hosted search on the ${structured ? "structured" : "text"} final step`,
         function* (s) {
-          s.currentModel = route
+          const retained = structured ? CodeModeAgents.OUTPUT_TOOL : "echo"
+          const configuredMode = structured ? "required" : "auto"
+          s.currentModel = {
+            ...route,
+            options: { native: { allowedTools: { toolNames: ["web_search", retained], mode: configuredMode } } },
+          }
           const agents = yield* Agent.Service
           yield* agents.transform((editor) =>
             editor.update(Agent.ID.make("build"), (agent) => {
@@ -6761,8 +6766,27 @@ describe("SessionRunnerLLM", () => {
               (tool) => !(typeof tool === "object" && tool !== null && "type" in tool && tool.type === "web_search"),
             ),
           )
-          expect(final.tool_choice).toBeUndefined()
+          expect(ordinary.tool_choice).toEqual({
+            type: "allowed_tools",
+            tools: [{ type: "web_search" }, { type: "function", name: retained }],
+            mode: configuredMode,
+          })
+          expect(final.tool_choice).toEqual({
+            type: "allowed_tools",
+            tools: [{ type: "function", name: retained }],
+            mode: configuredMode,
+          })
           expect(outputs).toEqual(structured ? ["final"] : [])
+          const last = s.requests[1]!
+          const unrestricted = (yield* compileRequest({ ...last, model: route })).body
+          expect(unrestricted.tool_choice).toBeUndefined()
+          for (const mode of ["auto", "required"] as const) {
+            const searchOnly = (yield* compileRequest({
+              ...last,
+              native: { ...last.native, allowedTools: { toolNames: ["web_search"], mode } },
+            })).body
+            expect(searchOnly.tool_choice).toBe("none")
+          }
         },
       )
     }

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { Effect, Ref, Stream } from "effect"
-import { ai, StreamEvent, Message, ToolDefinition } from "../../src/effect.js"
+import { ai, StreamEvent, Message, ToolDefinition, ToolNamespace } from "../../src/effect.js"
 import { Azure } from "../../src/providers/azure.js"
 import { OpenAI } from "../../src/providers/openai.js"
 import { OpenAICompatible } from "../../src/providers/openai-compatible.js"
@@ -216,6 +216,54 @@ describe("native hosted web search", () => {
             type: "allowed_tools",
             mode: "required",
             tools: [{ type: "web_search" }, { type: "function", name: "read" }],
+          })
+        }),
+      )
+
+      it.effect("restricts allowed choices to the final tools after declared updates", () =>
+        Effect.gen(function* () {
+          const added = ToolDefinition.make({ ...local, name: "inspect" })
+          const model = { ...provider.model, capabilities: { tools: { updates: ["add", "remove"] as const } } }
+          const options = { allowedTools: { toolNames: ["web_search", "read", "inspect"], mode: "required" } }
+          const prepared = yield* compileRequest(
+            ai.request({
+              model,
+              tools: [local],
+              messages: [Message.user("Read."), Message.tools({ add: [added], remove: [local.name] })],
+              native: options,
+            }),
+          )
+          expect(prepared.body.tool_choice).toEqual({
+            type: "allowed_tools",
+            mode: "required",
+            tools: [{ type: "function", name: "inspect" }],
+          })
+          if (provider.id === "openai") {
+            expect(prepared.body.input).toContainEqual(
+              expect.objectContaining({
+                type: "additional_tools",
+                tools: [expect.objectContaining({ name: "inspect" })],
+              }),
+            )
+          } else {
+            expect(prepared.body.tools).toContainEqual(expect.objectContaining({ name: "inspect" }))
+          }
+          const empty = yield* compileRequest(ai.request({ model, prompt: "Reply.", native: options }))
+          expect(empty.body.tools).toBeUndefined()
+          expect(empty.body.tool_choice).toBeUndefined()
+          const namespace = ToolNamespace.make({ type: "namespace", name: "files", tools: [added] })
+          const namespaced = yield* compileRequest(
+            ai.request({
+              model,
+              prompt: "Inspect.",
+              tools: [namespace],
+              native: { allowedTools: { toolNames: ["web_search", "inspect", "files_inspect"] } },
+            }),
+          )
+          expect(namespaced.body.tool_choice).toEqual({
+            type: "allowed_tools",
+            mode: "auto",
+            tools: [{ type: "function", name: provider.id === "openai" ? "inspect" : "files_inspect" }],
           })
         }),
       )

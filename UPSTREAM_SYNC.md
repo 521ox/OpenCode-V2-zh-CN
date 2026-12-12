@@ -71,6 +71,12 @@ The source regressions cover a full queued report and both final-step modes on
 OpenAI and xAI Responses. Final independent review and the compiled candidate
 are tracked in PR #31.
 
+The second review closed the child-report finding and found that a configured
+Responses allowlist could still name hosted search after the final step removed
+its declaration. Native OpenAI and xAI Responses now intersect the effective
+allowlist with the final available tools. An empty intersection emits `none`
+when tools are still declared, and the default without an allowlist is unchanged.
+
 ## December 9 synchronization — candidate verification
 
 [Issue #27](https://github.com/521ox/OpenCode-V2-zh-CN/issues/27) freezes 713

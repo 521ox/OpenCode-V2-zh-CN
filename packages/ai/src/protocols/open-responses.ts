@@ -1,6 +1,7 @@
 import { Effect, Option, Schema } from "effect"
 import type { Content } from "@opencode/schema/tool"
 import { Api } from "../api.js"
+import { supportsHostedSearch } from "../api-internal.js"
 import { HttpTransport } from "../route/transport/http.js"
 import { Protocol } from "../route/protocol.js"
 import {
@@ -25,7 +26,7 @@ import { JsonObject, lenient, optionalNull, optionalNullish, ProviderShared, wit
 import { classifyProviderFailure } from "../provider-error.js"
 import { asyncToolsEnabled } from "../async-tools.js"
 import { effortUpdate, resolveEffortUpdates } from "../effort-updates.js"
-import { addsTools, toolsUpdate } from "../tool-updates.js"
+import { addsTools, foldTools, toolsUpdate } from "../tool-updates.js"
 import { OpenResponsesOptions } from "./utils/open-responses-options.js"
 import { Lifecycle } from "./utils/lifecycle.js"
 import { ToolStream } from "./utils/tool-stream.js"
@@ -914,16 +915,31 @@ export const resolveParallelToolCalls = (request: LLMRequest, options = OpenResp
   return disabled === undefined ? undefined : !disabled
 }
 
-export const allowedToolChoice = (
-  options: OpenResponsesOptions.Resolved,
+const allowedToolChoice = (
+  request: LLMRequest,
+  allowed: NonNullable<OpenResponsesOptions.Resolved["allowedTools"]>,
   custom: ReadonlyMap<string, OpenAIFreeform.Custom>,
-) => {
-  const allowed = options.allowedTools
-  if (!allowed) return undefined
+): ToolChoice => {
+  let names = allowed.toolNames
+  if (supportsHostedSearch(request.model.api, "openai") || supportsHostedSearch(request.model.api, "xai")) {
+    // The planner leaves supported updates in history. Resolve the allowlist against the tools still available
+    // after those updates, not just the initial declaration. Native namespaces retain their wire leaf names.
+    const final = request.messages.reduce((tools, message) => {
+      const update = toolsUpdate(message)
+      return update ? foldTools(tools, update.add, update.remove) : tools
+    }, request.tools)
+    const available = new Set(
+      final.flatMap((tool) =>
+        tool.type === "namespace" ? ProviderShared.flattenTools(tool.tools).map((leaf) => leaf.name) : [tool.name],
+      ),
+    )
+    names = names.filter((name) => available.has(name))
+    if (names.length === 0) return "none"
+  }
   return {
-    type: "allowed_tools" as const,
+    type: "allowed_tools",
     mode: allowed.mode,
-    tools: allowed.toolNames.map((name) => namedTool(name, custom)),
+    tools: names.map((name) => namedTool(name, custom)),
   }
 }
 
@@ -933,10 +949,11 @@ export const lowerChoice = <Choice = ToolChoice>(
   custom: ReadonlyMap<string, OpenAIFreeform.Custom>,
   lower: (choice: NonNullable<LLMRequest["toolChoice"]>) => Choice = (choice) =>
     lowerToolChoice(choice, custom) as Choice,
-): ToolChoice | Choice | undefined =>
-  ProviderShared.flattenTools(request.tools).length === 0 && !addsTools(request)
-    ? undefined
-    : (allowedToolChoice(options, custom) ?? (request.toolChoice ? lower(request.toolChoice) : undefined))
+): ToolChoice | Choice | undefined => {
+  if (ProviderShared.flattenTools(request.tools).length === 0 && !addsTools(request)) return undefined
+  if (options.allowedTools) return allowedToolChoice(request, options.allowedTools, custom)
+  return request.toolChoice ? lower(request.toolChoice) : undefined
+}
 
 /** Expects tool namespaces already flattened, as `protocol.body.from` passes it; otherwise run `ProviderShared.flattenRequest` first. */
 export const fromRequestWithAdapter = Effect.fn("OpenResponses.fromRequestWithAdapter")(function* (
