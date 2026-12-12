@@ -15,6 +15,7 @@ import {
 } from "@opencode/ai/effect"
 import { ChatCompletions, Messages } from "@opencode/ai/apis"
 import { openai } from "@opencode/ai/providers/openai"
+import { xai } from "@opencode/ai/providers/xai"
 import { TestLLM, compileRequest } from "@opencode/ai/testing"
 import type { SessionHooks } from "@opencode/plugin/effect/session"
 import { Database } from "@opencode/core/database/database"
@@ -314,7 +315,7 @@ const permissionFail = {
       }),
     }),
 }
-const permission = permissionLayer()
+const permission = permissionLayer({ preauthorizeHostedSearch: () => Effect.succeed("allow") })
 const transformTools = (registry: Tool.Interface, tools: Readonly<Record<string, ToolInfo>>, options?: Tool.Options) =>
   registry.transform((editor) =>
     Object.entries(tools).forEach(([name, tool]) => editor.add({ ...tool, name, options: options ?? tool.options })),
@@ -6699,6 +6700,73 @@ describe("SessionRunnerLLM", () => {
       ]),
     ])
   })
+
+  for (const route of [openai({ apiKey: "fixture" }).model("gpt-5"), xai({ apiKey: "fixture" }).model("grok-4.6")]) {
+    for (const structured of [false, true]) {
+      scenario(
+        `${route.provider} omits hosted search on the ${structured ? "structured" : "text"} final step`,
+        function* (s) {
+          s.currentModel = route
+          const agents = yield* Agent.Service
+          yield* agents.transform((editor) =>
+            editor.update(Agent.ID.make("build"), (agent) => {
+              agent.steps = 2
+            }),
+          )
+          const registry = yield* Tool.Service
+          const outputs: string[] = []
+          yield* registry.transform((editor) => {
+            editor.add({
+              name: "websearch",
+              description: "Search",
+              input: Schema.Struct({}),
+              options: { codemode: false },
+              execute: () => Effect.die("Hosted search must not call a local supplier"),
+            })
+            if (structured)
+              editor.add({
+                name: CodeModeAgents.OUTPUT_TOOL,
+                description: "Return structured result",
+                input: Schema.Struct({ answer: Schema.String }),
+                output: Schema.Struct({ answer: Schema.String }),
+                options: { codemode: false },
+                execute: (result) =>
+                  Effect.sync(() => {
+                    outputs.push(result.answer)
+                    return { output: result, content: "recorded" }
+                  }),
+              })
+          })
+          if (structured) {
+            s.experimental = new ConfigExperimental.Info({ codemode_agents: true })
+            yield* s.session.setMetadata({
+              sessionID,
+              metadata: { [CodeModeAgents.METADATA_KEY]: { childID: sessionID, structured: true } },
+            })
+          }
+          yield* s.admit("Finish in two steps")
+          yield* s.llm.push(
+            TestLLM.toolCall("call-work", "echo", { text: "work" }),
+            structured
+              ? TestLLM.toolCall("call-output", CodeModeAgents.OUTPUT_TOOL, { answer: "final" })
+              : TestLLM.text("Final answer", "final"),
+          )
+          yield* s.resume
+          expect(s.requests).toHaveLength(2)
+          const ordinary = (yield* compileRequest(s.requests[0]!)).body
+          const final = (yield* compileRequest(s.requests[1]!)).body
+          expect(ordinary.tools).toContainEqual({ type: "web_search" })
+          expect(final.tools).toEqual(
+            (ordinary.tools as unknown[]).filter(
+              (tool) => !(typeof tool === "object" && tool !== null && "type" in tool && tool.type === "web_search"),
+            ),
+          )
+          expect(final.tool_choice).toBeUndefined()
+          expect(outputs).toEqual(structured ? ["final"] : [])
+        },
+      )
+    }
+  }
 
   scenario("resets the configured step allowance when steering input promotes", function* (s) {
     const agents = yield* Agent.Service

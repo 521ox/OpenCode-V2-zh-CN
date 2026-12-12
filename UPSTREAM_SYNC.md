@@ -62,6 +62,15 @@ The manual release suggests `2.5.1-zhcn.1` with Bun `1.4.4+38afee6c8`.
   omitted on the fork. The upstream test workflow keeps its official-repository
   guards. The two fork CI jobs and manual release entry remain in place.
 
+The first independent review rejected `1599381c18975ba177d72979e185c4dfb533e4cf`
+on two runtime findings. Full Code Mode `wait` now leaves queued child reports
+in the immediate parent's inbox and returns their delivery status alongside any
+ordinary job results. The final-step runner withholds hosted search before
+building the provider request, including when it allows `structured_output`.
+The source regressions cover a full queued report and both final-step modes on
+OpenAI and xAI Responses. Final independent review and the compiled candidate
+are tracked in PR #31.
+
 ## December 9 synchronization — candidate verification
 
 [Issue #27](https://github.com/521ox/OpenCode-V2-zh-CN/issues/27) freezes 713

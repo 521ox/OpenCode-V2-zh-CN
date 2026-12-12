@@ -43,6 +43,7 @@ export const select = Effect.fn("HostedWebSearch.select")(function* (input: {
   readonly agent: Agent.ID
   readonly tools: ReadonlyMap<string, ToolDefinition>
   readonly hostedSearchOnly?: boolean
+  readonly lastStep?: boolean
 }) {
   const factory = factoryFor(input.model)
   const entries = Array.from(input.tools).filter(([, tool]) => !nativeSearch(tool))
@@ -55,6 +56,7 @@ export const select = Effect.fn("HostedWebSearch.select")(function* (input: {
   // Native-supported requests never silently fall back to another search supplier,
   // including when permission is ask/deny. Remove every alias from local execution.
   const tools = new Map(Array.from(registered).filter(([, tool]) => tool.name !== localName))
+  if (input.lastStep) return { tools, hosted: undefined, replaceLocal }
   const websearch = yield* WebSearch.Service
   const disabled = yield* websearch.default().pipe(
     Effect.as(false),

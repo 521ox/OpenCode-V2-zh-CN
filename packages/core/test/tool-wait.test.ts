@@ -11,6 +11,7 @@ import { AbsolutePath } from "@opencode/core/schema"
 import { Session } from "@opencode/core/session"
 import { SessionInbox } from "@opencode/core/session/inbox"
 import { SessionMessage } from "@opencode/core/session/message"
+import { SubagentCompletion } from "@opencode/core/session/subagent-completion"
 import { Tool } from "@opencode/core/tool"
 import { modelTools } from "@opencode/core/tool/model-policy"
 import { WaitTool } from "@opencode/core/tool/plugin/wait"
@@ -317,6 +318,91 @@ describe("WaitTool", () => {
 
       const remaining = yield* sessions.inbox(session.id)
       expect(remaining.map((item) => item.id)).toEqual([SessionMessage.ID.make("msg_shell_error")])
+    }),
+  )
+
+  env.it.live("leaves a full queued child report for the parent while collecting ordinary jobs", () =>
+    Effect.gen(function* () {
+      const waitTool = yield* registerWait
+      const sessions = yield* Session.Service
+      const inbox = yield* SessionInbox.Service
+      const jobs = yield* Job.Service
+      const dir = yield* tmpdirScoped()
+      const parent = yield* sessions.create({ location: { directory: AbsolutePath.make(dir.path) } })
+      const child = yield* sessions.create({ parentID: parent.id })
+      const text = `${"Detailed child finding ".repeat(5)}\n`.repeat(180) + "Final child conclusion"
+      const report = {
+        notificationID: SessionMessage.ID.create(),
+        status: "completed" as const,
+        output: text,
+        recovery: {
+          kind: "subagent" as const,
+          parentSessionID: parent.id,
+          childSessionID: child.id,
+          agent: "explore",
+          description: "Review the change",
+        },
+      }
+      yield* jobs.recordSubagentReport(report)
+      yield* SubagentCompletion.deliver(
+        {
+          synthetic: (notice) =>
+            inbox.admit({
+              id: report.notificationID,
+              sessionID: notice.sessionID,
+              item: { type: "synthetic", delivery: "steer", payload: SessionInbox.SyntheticPayload.make(notice) },
+            }),
+        },
+        jobs,
+        report,
+      )
+      expect(yield* jobs.pendingBackground).toEqual([])
+      expect(yield* sessions.inbox(child.id)).toEqual([])
+      const envelope = [
+        `<background-result kind="subagent" sessionID="${child.id}" state="completed" description="Review the change">`,
+        text,
+        "</background-result>",
+      ].join("\n")
+
+      yield* jobs.start({
+        id: "cm_unrelated",
+        type: "codemode",
+        background: true,
+        recovery: { kind: "codemode", sessionID: parent.id, jobID: "cm_unrelated" },
+        run: Effect.never,
+      })
+      const wait = waitTool!
+        .execute({}, ctxFor(parent.id))
+        .pipe(Effect.provideService(WaitTool.OnHolding, Effect.die("A queued report should return immediately")))
+      const first = yield* wait
+      expect(first.output).toContain(
+        `Job ${child.id} (completed): its result arrives as a <background-result> message.`,
+      )
+      expect(first.output).not.toContain("Detailed child finding")
+      expect(first.output).toContain("cm_unrelated")
+
+      yield* inbox.admit({
+        id: SessionMessage.ID.create(),
+        sessionID: parent.id,
+        item: {
+          type: "synthetic",
+          delivery: "steer",
+          payload: SessionInbox.SyntheticPayload.make({ text: "ORDINARY_BODY", metadata: { jobID: "cm_ordinary" } }),
+        },
+      })
+      const mixed = yield* wait
+      expect(mixed.output).toContain("ORDINARY_BODY")
+      expect(mixed.output).toContain(
+        `Job ${child.id} (completed): its result arrives as a <background-result> message.`,
+      )
+      expect(yield* sessions.inbox(parent.id)).toMatchObject([
+        { id: report.notificationID, type: "synthetic", payload: { text: envelope, metadata: { childID: child.id } } },
+      ])
+      expect(yield* inbox.promote(parent.id, "steer")).toBe(1)
+      expect(yield* inbox.promote(parent.id, "steer")).toBe(0)
+      expect(yield* sessions.messages({ sessionID: parent.id })).toMatchObject([
+        { id: report.notificationID, type: "synthetic", text: envelope, metadata: { childID: child.id } },
+      ])
     }),
   )
 

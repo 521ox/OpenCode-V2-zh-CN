@@ -106,6 +106,8 @@ export interface Input {
   readonly system: Array<SystemPart>
   readonly messages: Array<SessionHookMessage.RequestMessage>
   readonly toolChoice?: LLMRequestInput["toolChoice"]
+  /** Local tools can refuse calls on the last step. Hosted search must be withheld at dispatch. */
+  readonly lastStep?: boolean
   /** Only the durable runner may use a stateful WebSocket. */
   readonly webSocket?: "session"
   /** Prompt size, measured by the provider or estimated. The default output limit leaves room for it. */
@@ -539,6 +541,7 @@ export const layer = Layer.effect(
         agent: input.agent,
         tools: hooked,
         hostedSearchOnly: input.tools?.hostedSearchOnly,
+        lastStep: input.lastStep,
       }).pipe(
         Effect.provideService(Permission.Service, permission),
         Effect.provideService(WebSearch.Service, websearch),

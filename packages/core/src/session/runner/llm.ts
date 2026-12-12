@@ -338,6 +338,7 @@ const layer = Layer.effect(
                 ]
               : transcript.messages,
             webSocket: "session",
+            lastStep: stepLimitReached,
             inputTokens: estimate,
           })
           .pipe(

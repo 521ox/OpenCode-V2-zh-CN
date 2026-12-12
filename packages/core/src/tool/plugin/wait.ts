@@ -158,22 +158,21 @@ export const Plugin = {
                 // A user message already queued: wake immediately without consuming background results.
                 if (inboxItems.some(isUserInboxItem)) return yield* respond("user_message")
 
-                // Results already queued for this session are returned here, and their queued copies cancelled, so
-                // the same result does not arrive a second time as a <background-result> message.
+                // Ordinary job results can be returned inline. A child report belongs to the parent inbox,
+                // which has the complete body and child-session envelope after the outbox is acknowledged.
                 const pendingIds = new Set<string>()
                 const finished: FinishedEntry[] = []
+                const unclaimed: FinishedEntry[] = []
                 for (const item of inboxItems) {
                   if (item.type !== "synthetic") continue
                   const meta = item.payload.metadata
-                  // A background result names the job or child session it reports, whatever wrote it. Other synthetic
-                  // messages, such as a user's shell command failing to start, name neither and are left in the inbox.
-                  const jobID =
-                    typeof meta?.jobID === "string"
-                      ? meta.jobID
-                      : typeof meta?.childID === "string"
-                        ? meta.childID
-                        : undefined
-                  if (jobID === undefined) continue
+                  const status = typeof meta?.state === "string" ? meta.state : "completed"
+                  if (typeof meta?.childID === "string") {
+                    unclaimed.push({ id: meta.childID, status })
+                    continue
+                  }
+                  const jobID = meta?.jobID
+                  if (typeof jobID !== "string") continue
                   pendingIds.add(jobID)
                   const cancelled = yield* sessions.cancelInbox({ sessionID, inboxID: item.id }).pipe(
                     Effect.as(true),
@@ -183,12 +182,12 @@ export const Plugin = {
                   if (cancelled) {
                     finished.push({
                       id: jobID,
-                      status: typeof meta?.state === "string" ? meta.state : "completed",
+                      status,
                       body: extractBackgroundBody(item.payload.text),
                     })
                   }
                 }
-                if (finished.length > 0) return yield* respond("job", finished)
+                if (finished.length > 0 || unclaimed.length > 0) return yield* respond("job", finished, unclaimed)
 
                 const watch = (yield* listSessionJobs).filter((item) => !pendingIds.has(item.id))
                 // Only a kind whose own notice goes through `Job.deliver` can have its result claimed here.
@@ -225,7 +224,6 @@ export const Plugin = {
                 }
 
                 // A subagent's own notice carries its report, so it is never claimed, only waited on.
-                const unclaimed: FinishedEntry[] = []
                 for (const id of runningIds.filter((id) => !claimable.includes(id))) {
                   const info = yield* jobs.get(id)
                   if (info?.status === "running") continue
