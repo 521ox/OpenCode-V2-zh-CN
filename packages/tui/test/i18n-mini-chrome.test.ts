@@ -15,7 +15,8 @@ import {
 import { blockerStatus } from "../src/mini/session-data"
 import { verbosityLabel } from "../src/mini/verbosity"
 import { entryBody } from "../src/mini/entry.body"
-import { toolInlineInfo } from "../src/mini/tool"
+import { toolInlineInfo, toolScroll } from "../src/mini/tool"
+import { canonicalToolPart } from "./mini/fixture/tool-part"
 
 describe("Mini configured locale", () => {
   test("fragment keys and interpolation parameters agree", () => {
@@ -28,6 +29,100 @@ describe("Mini configured locale", () => {
   })
 
   for (const locale of ["zh", "en"] as const) {
+    test(`${locale} search tool headings match between Mini and the permission prompt`, () => {
+      const raw = "RAW {{value}} $&"
+      for (const [name, input, meta, heading] of [
+        ["glob", { pattern: raw }, {}, locale === "zh" ? `匹配文件“${raw}”` : `Glob "${raw}"`],
+        ["grep", { pattern: raw }, {}, locale === "zh" ? `搜索内容“${raw}”` : `Grep "${raw}"`],
+        [
+          "webfetch",
+          { url: "https://example.invalid/RAW" },
+          {},
+          locale === "zh" ? "获取网页 https://example.invalid/RAW" : "WebFetch https://example.invalid/RAW",
+        ],
+        [
+          "websearch",
+          { query: raw },
+          { provider: "Provider_{{raw}}" },
+          locale === "zh" ? `网页搜索，使用 Provider_{{raw}} "${raw}"` : `Web Search via Provider_{{raw}} "${raw}"`,
+        ],
+      ] as const) {
+        const part = canonicalToolPart(name, {
+          status: "completed",
+          input,
+          metadata: meta,
+          content: [{ type: "text", text: "" }],
+        })
+        expect(toolInlineInfo(part, undefined, locale).title).toBe(heading)
+        expect(
+          toolScroll("start", {
+            locale,
+            name,
+            input,
+            meta,
+            raw: "",
+            state: {},
+            status: "completed",
+            error: "",
+            output: "",
+            time: {},
+          }).slice(2),
+        ).toBe(heading)
+        expect(
+          permissionInfo(
+            { id: "req_RAW", sessionID: "ses_RAW", action: name, resources: [], tool: part },
+            undefined,
+            false,
+            locale,
+          ).title,
+        ).toBe(heading)
+      }
+    })
+
+    test(`${locale} structured Mini patch titles preserve paths and diff content`, () => {
+      const diff = "@@ -1 +1 @@\n-raw {{old}}\n+raw {{new}}"
+      const files: Record<string, string>[] = [
+        { status: "added", file: "raw/add.ts", patch: diff },
+        { status: "deleted", file: "raw/delete.ts", patch: diff },
+        { status: "moved", from: "raw/old.ts", file: "raw/new.ts", patch: diff },
+        { status: "modified", file: "raw/patch.ts", patch: diff },
+      ]
+      const body = entryBody(
+        {
+          kind: "tool",
+          source: "tool",
+          phase: "final",
+          text: "",
+          tool: "patch",
+          toolState: "completed",
+          part: canonicalToolPart("patch", {
+            status: "completed",
+            input: {},
+            metadata: { files },
+            content: [{ type: "text", text: "" }],
+          }),
+        },
+        { locale },
+      )
+      if (body.type !== "structured" || body.snapshot.kind !== "diff") throw new Error("expected structured diff")
+      expect(body.snapshot.items.map((item) => item.title)).toEqual(
+        locale === "zh"
+          ? [
+              "# 已创建 raw/add.ts",
+              "# 已删除 raw/delete.ts",
+              "# 已移动 raw/old.ts → raw/new.ts",
+              "# 已修改 raw/patch.ts",
+            ]
+          : [
+              "# Created raw/add.ts",
+              "# Deleted raw/delete.ts",
+              "# Moved raw/old.ts -> raw/new.ts",
+              "# Patched raw/patch.ts",
+            ],
+      )
+      expect(body.snapshot.items.map((item) => item.diff)).toEqual(files.map(() => diff))
+    })
+
     test(`${locale} scrollback keeps payload text while localizing owned labels`, () => {
       const raw = "RAW {{path}} $& <tag> provider/model --flag"
       expect(entryBody({ kind: "assistant", source: "assistant", phase: "progress", text: raw }, { locale })).toEqual({

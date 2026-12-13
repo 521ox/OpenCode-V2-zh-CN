@@ -578,7 +578,11 @@ export function Autocomplete(props: {
           (obj) => stripFileLineRange((obj.value ?? obj.display).trimEnd()),
           // Match description for slash commands only; for "@" it surfaced unrelated items.
           ...(store.visible === "command"
-            ? [(option: AutocompleteOption) => option.searchDescription ?? option.description ?? ""]
+            ? [
+                "description",
+                (option: AutocompleteOption) =>
+                  option.searchDescription === option.description ? "" : (option.searchDescription ?? ""),
+              ]
             : []),
           (obj) => obj.aliases?.join(" ") ?? "",
         ],

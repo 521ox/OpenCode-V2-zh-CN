@@ -1,9 +1,11 @@
 import { expect, test } from "bun:test"
 import { createTestRenderer } from "@opentui/core/testing"
+import { InputRenderable } from "@opentui/core"
 import { Effect, FileSystem } from "effect"
 import { Global } from "@opencode/util/global"
 import { createEventStream, createFetch, directory, json } from "./fixture/tui-client"
 import { tmpdir } from "./fixture/fixture"
+import { canonicalToolPart } from "./mini/fixture/tool-part"
 
 test.each(["zh", "en"] as const)("real session chrome and child navigation in %s", async (locale) => {
   await using state = await tmpdir()
@@ -25,6 +27,22 @@ test.each(["zh", "en"] as const)("real session chrome and child navigation in %s
   const description = "Raw child completion {{name}}"
   const messages = [
     { id: "user-0", type: "user", text: raw, time: { created: 0 } },
+    {
+      id: "assistant-tools",
+      type: "assistant",
+      agent: "build",
+      model: { providerID: "fixture", id: "fixture" },
+      content: (
+        [
+          ["glob", { pattern: "raw-*.ts" }],
+          ["grep", { pattern: "raw-needle" }],
+          ["webfetch", { url: "https://example.invalid/RAW" }],
+        ] as const
+      ).map(([name, input]) =>
+        canonicalToolPart(name, { status: "completed", input, metadata: {}, content: [{ type: "text", text: "" }] }),
+      ),
+      time: { created: 1, completed: 2 },
+    },
     {
       id: "compaction-0",
       type: "compaction",
@@ -50,6 +68,19 @@ test.each(["zh", "en"] as const)("real session chrome and child navigation in %s
     if (url.pathname === `/api/session/${child.id}`) return json({ data: child })
     if (url.pathname === `/api/session/${parent.id}/message`) return json({ data: messages.toReversed(), cursor: {} })
     if (url.pathname === `/api/session/${child.id}/message`) return json({ data: childMessages, cursor: {} })
+    if (url.pathname === `/api/session/${parent.id}/inbox`)
+      return json({
+        data: [
+          {
+            id: "queued-0",
+            sessionID: parent.id,
+            type: "user",
+            delivery: "queue",
+            payload: { text: "Queued text" },
+            time: { created: 3 },
+          },
+        ],
+      })
     if (url.pathname.endsWith("/inbox") || url.pathname.endsWith("/permission")) return json({ data: [] })
     return undefined
   }, createEventStream())
@@ -59,7 +90,15 @@ test.each(["zh", "en"] as const)("real session chrome and child navigation in %s
     run({
       app: { name: "test", version: "test", channel: "test" },
       server: { endpoint: { url: server.url.toString() } },
-      config: { get: async () => ({ locale, animations: false, tabs: { enabled: false } }), update: async () => ({}) },
+      config: {
+        get: async () => ({
+          locale,
+          animations: false,
+          tabs: { enabled: false },
+          session: { grouping: "none", verbosity: "high" },
+        }),
+        update: async () => ({}),
+      },
       packages: { prepare: async () => ({ directory: "" }) },
       args: { sessionID: parent.id },
       terminalHandoff: async () => ({ renderer: setup.renderer, mode: "dark", complete: () => {} }),
@@ -73,9 +112,25 @@ test.each(["zh", "en"] as const)("real session chrome and child navigation in %s
     expect(frame).toContain(raw)
     expect(frame).toContain(summary)
     expect(frame).toContain(description)
+    expect(frame).toContain(locale === "zh" ? "匹配文件“raw-*.ts”" : 'Glob "raw-*.ts"')
+    expect(frame).toContain(locale === "zh" ? "搜索内容“raw-needle”" : 'Grep "raw-needle"')
+    expect(frame).toContain(
+      locale === "zh" ? "获取网页 https://example.invalid/RAW" : "WebFetch https://example.invalid/RAW",
+    )
     expect(frame).not.toContain(parent.id)
     expect(frame).not.toContain(child.id)
     expect(frame.split(heading)).toHaveLength(2)
+    await setup.waitForFrame((frame) => frame.includes("Queued text"))
+    setup.mockInput.pressKey("p", { ctrl: true })
+    await setup.waitForFrame(() => setup.renderer.currentFocusedRenderable instanceof InputRenderable)
+    await setup.mockInput.typeText("session.queued_prompts")
+    const queueTitle = locale === "zh" ? "查看排队提示词" : "View queued prompts"
+    const queueGroup = locale === "zh" ? "提示词" : "Prompt"
+    await setup.waitForFrame((frame) =>
+      frame.split("\n").some((line) => new RegExp(`${queueTitle}\\s+${queueGroup}`).test(line)),
+    )
+    setup.mockInput.pressEscape()
+    await setup.waitForFrame((frame) => !frame.includes(queueTitle))
     await setup.waitForVisualIdle()
     const lines = setup.captureCharFrame().split("\n")
     const y = lines.findIndex((line) => line.includes(heading))

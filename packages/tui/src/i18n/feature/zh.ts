@@ -102,6 +102,8 @@ export default {
   "feature.notifications.done": "会话已完成",
   "feature.notifications.response": "有输入需要回复",
   "feature.notifications.permission": "权限请求需要处理",
+  "feature.programStatus.blocked": "{{count}} 个会话需要输入",
+  "feature.programStatus.working": "{{count}} 个会话正在运行",
   "feature.notifications.failed": "会话失败",
   "feature.notifications.open": "打开",
   "feature.stats.month.Jan": "1月",

@@ -71,9 +71,9 @@ test("slash autocomplete lists a command once and shows the alias the search nam
   await setup.waitForFrame((frame) => frame.includes("Sessions"))
 })
 
-test("Main slash autocomplete localizes stock descriptions at 52 columns and preserves an override", async () => {
+test("Main slash autocomplete searches both descriptions and renders the automation label at 48 columns", async () => {
   await using setup = await createAppFixture({
-    width: 52,
+    width: 48,
     height: 20,
     config: { locale: "zh", animations: false, tabs: { mode: "off" }, experimental: { "new-designs": true } },
     fetch: (url) => {
@@ -81,6 +81,10 @@ test("Main slash autocomplete localizes stock descriptions at 52 columns and pre
         return json({
           location: { directory, project: { id: "proj_test", directory, canonical: directory } },
           data: [
+            {
+              name: "automation",
+              description: "create an automation, or list, update, pause, resume and delete this project's automations",
+            },
             { name: "init", description: "guided AGENTS.md setup" },
             { name: "review", description: "Project {{raw}}" },
           ],
@@ -90,12 +94,16 @@ test("Main slash autocomplete localizes stock descriptions at 52 columns and pre
   })
   await setup.ready
   await setup.waitForFrame((frame) => frame.includes("命令"))
-  await setup.mockInput.typeText("/init")
-  await setup.waitForFrame((frame) => frame.includes("/init") && frame.includes("引导配置 AGENTS.md"))
-  for (const _ of "init") setup.mockInput.pressBackspace()
-  await setup.mockInput.typeText("review")
-  await setup.waitForFrame((frame) => frame.includes("/review") && frame.includes("Project {{raw}}"))
-  for (const _ of "review") setup.mockInput.pressBackspace()
-  await setup.mockInput.typeText("usage")
-  await setup.waitForFrame((frame) => frame.includes("/usage") && frame.includes("查看用量与剩余额度"))
+  await setup.mockInput.typeText("/")
+  for (const [query, name, label] of [
+    ["自动化任务", "/automation", "管理项目自动化任务"],
+    ["automations", "/automation", "管理项目自动化任务"],
+    ["init", "/init", "引导配置 AGENTS.md"],
+    ["review", "/review", "Project {{raw}}"],
+    ["usage", "/usage", "查看用量与剩余额度"],
+  ]) {
+    await setup.mockInput.typeText(query)
+    await setup.waitForFrame((frame) => frame.includes(`/${query}`) && frame.includes(name) && frame.includes(label))
+    for (const _ of query) setup.mockInput.pressBackspace()
+  }
 })

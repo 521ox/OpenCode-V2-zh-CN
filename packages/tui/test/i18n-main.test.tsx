@@ -96,7 +96,7 @@ test("slash descriptions translate exact stock pairs in Chinese and keep English
     [
       "automation",
       "create an automation, or list, update, pause, resume and delete this project's automations",
-      "管理当前项目的自动化任务",
+      "管理项目自动化任务",
     ],
     [
       "goal",

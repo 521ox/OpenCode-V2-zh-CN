@@ -101,6 +101,8 @@ export default {
   "feature.notifications.done": "Session done",
   "feature.notifications.response": "Input needs response",
   "feature.notifications.permission": "Permission needs input",
+  "feature.programStatus.blocked": "{{count}} sessions need input",
+  "feature.programStatus.working": "{{count}} sessions working",
   "feature.notifications.failed": "Session failed",
   "feature.notifications.open": "Open",
   "feature.stats.month.Jan": "Jan",

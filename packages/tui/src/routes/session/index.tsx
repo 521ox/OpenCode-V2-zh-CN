@@ -1269,7 +1269,7 @@ export function Session(props: {
     {
       title: t("session.rename"),
       id: "session.rename",
-      group: t("main.group.session"),
+      group: t("session.group"),
       slash: { name: "rename", arguments: true as const },
       run: (input?: string) => {
         if (input === undefined) return DialogSessionRename.show(dialog, route.sessionID, session()?.title)
@@ -1284,7 +1284,7 @@ export function Session(props: {
     {
       title: t("session.jumpMessage"),
       id: "session.timeline",
-      group: t("main.group.session"),
+      group: t("session.group"),
       slash: { name: "timeline" },
       run: () => {
         dialog.replace(() => <DialogTimeline sessionID={route.sessionID} onMove={jumpToMessage} />)
@@ -1293,7 +1293,7 @@ export function Session(props: {
     {
       title: t("session.find"),
       id: "session.find",
-      group: t("main.group.session"),
+      group: t("session.group"),
       enabled: findEnabled() && !!prompt(),
       slash: { name: "find" },
       run: () => {
@@ -1307,7 +1307,7 @@ export function Session(props: {
     {
       title: t("session.fork"),
       id: "session.fork",
-      group: t("main.group.session"),
+      group: t("session.group"),
       slash: { name: "fork" },
       run: () => {
         dialog.replace(() => (
@@ -1324,7 +1324,7 @@ export function Session(props: {
     {
       title: t("session.compact"),
       id: "session.compact",
-      group: t("main.group.session"),
+      group: t("session.group"),
       slash: {
         name: "compact",
       },
@@ -1348,7 +1348,7 @@ export function Session(props: {
     {
       title: t("session.undo"),
       id: "session.undo",
-      group: t("main.group.session"),
+      group: t("session.group"),
       slash: { name: "undo" },
       run: () => {
         const message = messagesBeforeRevert().findLast(
@@ -1375,7 +1375,7 @@ export function Session(props: {
     {
       title: t("session.redo"),
       id: "session.redo",
-      group: t("main.group.session"),
+      group: t("session.group"),
       enabled: !!session()?.revert?.messageID,
       slash: { name: "redo" },
       run: () => {
@@ -1397,7 +1397,7 @@ export function Session(props: {
         return t("session.expandThinking")
       })(),
       id: "session.toggle.thinking",
-      group: t("main.group.session"),
+      group: t("session.group"),
       palette: undefined,
       run: () => {
         void configState
@@ -1411,7 +1411,7 @@ export function Session(props: {
     {
       title: t("session.toggleScrollbar"),
       id: "session.toggle.scrollbar",
-      group: t("main.group.session"),
+      group: t("session.group"),
       palette: undefined,
       run: () => {
         void configState
@@ -1425,7 +1425,7 @@ export function Session(props: {
     {
       title: groupExploration() ? t("session.ungroupTools") : t("session.groupTools"),
       id: "session.toggle.exploration_grouping",
-      group: t("main.group.session"),
+      group: t("session.group"),
       palette: undefined,
       run: () => {
         void configState
@@ -1439,7 +1439,7 @@ export function Session(props: {
     {
       title: t("session.verbosity", { level: t(`session.verbosity.${verbosity()}`) }),
       id: "session.verbosity.cycle",
-      group: t("main.group.session"),
+      group: t("session.group"),
       run: () => {
         const levels = ["low", "medium", "high"] as const
         const next = levels[(levels.indexOf(verbosity()) + 1) % levels.length]
@@ -1454,7 +1454,7 @@ export function Session(props: {
     {
       title: t("session.lastUserMessage"),
       id: "session.messages_last_user",
-      group: t("main.group.session"),
+      group: t("session.group"),
       palette: undefined,
       run: () => {
         const messages = data.session.message.list(route.sessionID)
@@ -1474,35 +1474,35 @@ export function Session(props: {
     {
       title: t("session.nextMessage"),
       id: "session.message.next",
-      group: t("main.group.session"),
+      group: t("session.group"),
       palette: undefined,
       run: () => scrollToMessage("next", dialog),
     },
     {
       title: t("session.previousMessage"),
       id: "session.message.previous",
-      group: t("main.group.session"),
+      group: t("session.group"),
       palette: undefined,
       run: () => scrollToMessage("prev", dialog),
     },
     {
       title: t("session.nextUserMessage"),
       id: "session.message.user.next",
-      group: t("main.group.session"),
+      group: t("session.group"),
       palette: undefined,
       run: () => scrollToMessage("next", dialog, true),
     },
     {
       title: t("session.previousUserMessage"),
       id: "session.message.user.previous",
-      group: t("main.group.session"),
+      group: t("session.group"),
       palette: undefined,
       run: () => scrollToMessage("prev", dialog, true),
     },
     {
       title: t("session.copyLastMessage"),
       id: "messages.copy",
-      group: t("main.group.session"),
+      group: t("session.group"),
       slash: {
         name: "copy",
       },
@@ -1547,7 +1547,7 @@ export function Session(props: {
     {
       title: t("session.copyID"),
       id: "session.copy.id",
-      group: t("main.group.session"),
+      group: t("session.group"),
       run: () => {
         clipboard
           .write(route.sessionID)
@@ -1559,7 +1559,7 @@ export function Session(props: {
     {
       title: t("session.copyTranscript"),
       id: "session.copy",
-      group: t("main.group.session"),
+      group: t("session.group"),
       run: async () => {
         try {
           const sessionData = session()
@@ -1577,7 +1577,7 @@ export function Session(props: {
     {
       title: t("session.exportTranscript"),
       id: "session.export",
-      group: t("main.group.session"),
+      group: t("session.group"),
       slash: {
         name: "export",
       },
@@ -1621,7 +1621,7 @@ export function Session(props: {
     {
       title: t("session.backgroundTools"),
       id: "session.background",
-      group: t("main.group.session"),
+      group: t("session.group"),
       palette: undefined,
       run: () => {
         void client.api.session.background({ sessionID: route.sessionID })
@@ -1631,7 +1631,7 @@ export function Session(props: {
     {
       title: t("session.toggleSubagents"),
       id: "session.child.first",
-      group: t("main.group.session"),
+      group: t("session.group"),
       run: (tab?: string) => {
         if (tab === "shell" || tab === "subagents" || tab === "scripts") setComposer({ open: true, tab })
         else if (composer.open || session()?.parentID) setComposer("open", false)
@@ -1642,7 +1642,7 @@ export function Session(props: {
     {
       title: t("session.viewMedia"),
       id: "session.media.view",
-      group: t("main.group.session"),
+      group: t("session.group"),
       enabled: gallery().length > 0,
       run: () => {
         dialog.clear()
@@ -1653,14 +1653,14 @@ export function Session(props: {
     {
       title: t("session.viewQueue"),
       id: "session.queued_prompts",
-      group: t("main.group.prompt"),
+      group: t("session.promptGroup"),
       enabled: queuedPrompts().length > 0,
       run: openQueuedPrompts,
     },
     {
       title: t("session.parent"),
       id: "session.parent",
-      group: t("main.group.session"),
+      group: t("session.group"),
       palette: undefined,
       enabled: !!session()?.parentID,
       run: () => {
@@ -1683,7 +1683,6 @@ export function Session(props: {
           bind: false,
           palette: true as const,
           ...command,
-          group: command.group === "Prompt" ? t("session.promptGroup") : t("session.group"),
         }) satisfies KeymapCommand,
     ),
   )
@@ -3675,7 +3674,7 @@ function Glob(props: ToolProps) {
       complete={stringValue(props.input.pattern)}
       part={props.part}
     >
-      Glob "{stringValue(props.input.pattern)}"{" "}
+      {t("main.permission.glob", { pattern: stringValue(props.input.pattern) ?? "" })}{" "}
       <Show when={stringValue(props.input.path)}>
         {t("session.inPath", { path: pathFormatter.format(stringValue(props.input.path)) })}{" "}
       </Show>
@@ -3739,7 +3738,7 @@ function Grep(props: ToolProps) {
       complete={stringValue(props.input.pattern)}
       part={props.part}
     >
-      Grep "{stringValue(props.input.pattern)}"{" "}
+      {t("main.permission.grep", { pattern: stringValue(props.input.pattern) ?? "" })}{" "}
       <Show when={stringValue(props.input.path)}>
         {t("session.inPath", { path: pathFormatter.format(stringValue(props.input.path)) })}{" "}
       </Show>
@@ -3758,7 +3757,7 @@ function WebFetch(props: ToolProps) {
   const { t } = useI18n()
   return (
     <InlineTool icon="%" pending={t("session.fetchingWeb")} complete={stringValue(props.input.url)} part={props.part}>
-      WebFetch {stringValue(props.input.url)}
+      {t("main.permission.fetch", { url: stringValue(props.input.url) ?? "" })}
     </InlineTool>
   )
 }

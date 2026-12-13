@@ -594,7 +594,9 @@ export function createPromptState(input: PromptInput): PromptState {
         keys: [
           (item) => (item.kind === "mention" ? item.value : item.name).trimEnd(),
           "display",
-          (item) => (item.kind === "slash" ? (item.searchDescription ?? item.description) : item.description) ?? "",
+          "description",
+          (item) =>
+            item.kind === "slash" && item.searchDescription !== item.description ? (item.searchDescription ?? "") : "",
         ],
       })
       .map((item) => item.obj)

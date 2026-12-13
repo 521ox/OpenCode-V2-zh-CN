@@ -2,11 +2,13 @@ import { expect, test } from "bun:test"
 import type { ProgramStatus } from "@opentui/core"
 import { createRoot, createSignal } from "solid-js"
 import { createProgramStatus, programStatusReports, type PendingSession } from "../../src/context/program-status"
+import type { Locale } from "../../src/i18n"
 
 function setup(initial: PendingSession[] = []) {
   return createRoot((dispose) => {
     const reports: ProgramStatus[] = []
     const [sessions, setSessions] = createSignal(initial)
+    const [locale, setLocale] = createSignal<Locale>("en")
     createProgramStatus({
       renderer: {
         setProgramStatus(status) {
@@ -15,8 +17,9 @@ function setup(initial: PendingSession[] = []) {
         },
       },
       sessions,
+      locale,
     })
-    return { reports, setSessions, dispose }
+    return { reports, setSessions, setLocale, dispose }
   })
 }
 
@@ -58,10 +61,37 @@ test("summarizes several pending sessions and clears resolved ones", () => {
 
 test("keeps record IDs within the protocol's name rules", () => {
   const ids = ["ses_a", `ses_panel_${"f".repeat(36)}`, "ses with spaces"]
-  const records = programStatusReports(ids.map((id) => ({ id, state: "working" })))
+  const records = programStatusReports(
+    ids.map((id) => ({ id, state: "working" })),
+    "en",
+  )
   expect([...records.keys()].slice(1).map((id) => /^[\w.+-]{1,32}$/.test(id))).toEqual([true, true, true])
   expect(records.has("ses_a")).toBe(true)
   expect(records.size).toBe(4)
+})
+
+test("locale changes update aggregate display messages without rewriting child records", () => {
+  const status = setup([
+    { id: "ses_a", title: "Literal {{title}}", state: "blocked", kind: "permission", message: "Literal {{message}}" },
+    { id: "ses_b", state: "blocked", kind: "question" },
+  ])
+  expect(status.reports[1]).toEqual({
+    id: "ses_a",
+    title: "Literal {{title}}",
+    state: "blocked",
+    kind: "permission",
+    message: "Literal {{message}}",
+    app: "opencode",
+  })
+  status.reports.length = 0
+  status.setLocale("zh")
+  expect(status.reports).toEqual([{ state: "blocked", app: "opencode", message: "2 个会话需要输入" }])
+  status.setSessions([
+    { id: "ses_a", state: "working" },
+    { id: "ses_b", state: "working" },
+  ])
+  expect(status.reports[1]).toEqual({ state: "working", app: "opencode", message: "2 个会话正在运行" })
+  status.dispose()
 })
 
 test("clips long titles to the protocol byte limit", () => {

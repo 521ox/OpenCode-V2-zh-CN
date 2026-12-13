@@ -1726,6 +1726,14 @@ test.each(["zh", "en"] as const)(
       await app.renderOnce()
       expect(app.captureCharFrame()).toContain(locale === "zh" ? "引导配置 AGENTS.md" : "guided AGENTS.md setup")
       app.mockInput.pressBackspace()
+      for (const query of locale === "zh" ? ["引导配置", "guided"] : ["guided"]) {
+        await app.mockInput.typeText(query)
+        await app.renderOnce()
+        const frame = app.captureCharFrame()
+        expect(frame).toContain(`/${query}`)
+        expect(frame).toMatch(/\/init\s+(引导配置 AGENTS\.md|guided AGENTS\.md setup)/)
+        for (const _ of query) app.mockInput.pressBackspace()
+      }
       await app.mockInput.typeText("rev")
       await app.renderOnce()
       expect(app.captureCharFrame()).toContain("Project {{raw}}")

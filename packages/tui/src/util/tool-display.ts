@@ -51,9 +51,9 @@ export function webSearchProviderName(provider: unknown) {
   return `${provider[0].toUpperCase()}${provider.slice(1)}`
 }
 
-export function webSearchProviderLabel(provider: unknown) {
+export function webSearchProviderLabel(provider: unknown, t: Translator<Key>) {
   const name = webSearchProviderName(provider)
-  return name ? `Web Search via ${name}` : "Web Search"
+  return name ? `${t("session.webSearchVia")} ${name}` : t("session.webSearch")
 }
 
 export function toolDisplayMetadata(state: unknown): Record<string, unknown> {
@@ -75,4 +75,5 @@ export function nonEmptyToolContent<T>(content: ReadonlyArray<T> | undefined): [
   return first === undefined ? undefined : [first, ...rest]
 }
 import type { SessionMessageAssistantTool } from "@opencode/client/promise"
+import type { Key, Translator } from "../i18n"
 import { isRecord } from "./record"

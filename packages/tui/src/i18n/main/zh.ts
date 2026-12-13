@@ -1,5 +1,5 @@
 export default {
-  "main.slash.automation": "管理当前项目的自动化任务",
+  "main.slash.automation": "管理项目自动化任务",
   "main.slash.goal": "持续执行直至达成目标 [pause|resume|clear]",
   "main.slash.init": "引导配置 AGENTS.md",
   "main.slash.review": "审查代码变更 [commit|branch|pr]，默认审查未提交的更改",

@@ -427,7 +427,8 @@ function runEdit(p: ToolProps): ToolInline {
 }
 
 function runWebSearch(p: ToolProps): ToolInline {
-  const title = webSearchProviderLabel(p.metadata.provider)
+  const locale = resolveLocale(p.frame.locale)
+  const title = webSearchProviderLabel(p.metadata.provider, (key, params) => translate(locale, key, params))
   return {
     icon: "◈",
     title: p.input.query ? `${title} "${p.input.query}"` : title,
@@ -545,18 +546,20 @@ function runLsp(p: ToolProps): ToolInline {
   }
 }
 
-function patchTitle(file: PatchFile, directory?: string): string {
+function patchTitle(file: PatchFile, directory?: string, locale?: string): string {
+  const language = resolveLocale(locale)
+  const path = toolPath(file.file, { directory })
   if (file.status === "added") {
-    return `# Created ${toolPath(file.file, { directory })}`
+    return `# ${translate(language, "miniCli.tool.created", { path })}`
   }
   if (file.status === "deleted") {
-    return `# Deleted ${toolPath(file.file, { directory })}`
+    return `# ${translate(language, "miniCli.tool.deleted", { path })}`
   }
   if (file.status === "moved") {
-    return `# Moved ${toolPath(file.from, { directory })} -> ${toolPath(file.file, { directory })}`
+    return `# ${translate(language, "miniCli.tool.movedDiff", { from: toolPath(file.from, { directory }), path })}`
   }
 
-  return `# Patched ${toolPath(file.file, { directory })}`
+  return `# ${translate(language, "miniCli.tool.patched", { path })}`
 }
 
 function snapWrite(p: ToolProps): ToolSnapshot | undefined {
@@ -613,7 +616,7 @@ function snapPatch(p: ToolProps): ToolSnapshot | undefined {
     const name = file.file
     return [
       {
-        title: patchTitle(file, p.frame.directory),
+        title: patchTitle(file, p.frame.directory, p.frame.locale),
         diff,
         file: name,
         deletions: typeof file.deletions === "number" ? file.deletions : 0,
@@ -881,13 +884,17 @@ function scrollSkillStart(p: ToolProps): string {
 
 function scrollGlobStart(p: ToolProps): string {
   const pattern = p.input.pattern ?? ""
-  const head = pattern ? `✱ Glob "${pattern}"` : "✱ Glob"
+  const locale = resolveLocale(p.frame.locale)
+  const title = pattern
+    ? translate(locale, "main.permission.glob", { pattern })
+    : translate(locale, "miniCli.tool.glob")
+  const head = `✱ ${title}`
   const dir = p.input.path ?? ""
   if (!dir) {
     return head
   }
 
-  return `${head} ${translate(resolveLocale(p.frame.locale), "miniCli.tool.in", { path: displayPath(p, dir) })}`
+  return `${head} ${translate(locale, "miniCli.tool.in", { path: displayPath(p, dir) })}`
 }
 
 function scrollGlobFinal(p: ToolProps): string {
@@ -896,13 +903,17 @@ function scrollGlobFinal(p: ToolProps): string {
 
 function scrollGrepStart(p: ToolProps): string {
   const pattern = p.input.pattern ?? ""
-  const head = pattern ? `✱ Grep "${pattern}"` : "✱ Grep"
+  const locale = resolveLocale(p.frame.locale)
+  const title = pattern
+    ? translate(locale, "main.permission.grep", { pattern })
+    : translate(locale, "miniCli.tool.grep")
+  const head = `✱ ${title}`
   const dir = p.input.path ?? ""
   if (!dir) {
     return head
   }
 
-  return `${head} ${translate(resolveLocale(p.frame.locale), "miniCli.tool.in", { path: displayPath(p, dir) })}`
+  return `${head} ${translate(locale, "miniCli.tool.in", { path: displayPath(p, dir) })}`
 }
 
 function scrollListStart(p: ToolProps): string {
@@ -915,22 +926,11 @@ function scrollListStart(p: ToolProps): string {
 }
 
 function scrollWebfetchStart(p: ToolProps): string {
-  const url = p.input.url ?? ""
-  if (!url) {
-    return "% WebFetch"
-  }
-
-  return `% WebFetch ${url}`
+  return `% ${runWebfetch(p).title}`
 }
 
 function scrollWebSearchStart(p: ToolProps): string {
-  const title = webSearchProviderLabel(p.metadata.provider)
-  const query = p.input.query ?? ""
-  if (!query) {
-    return `◈ ${title}`
-  }
-
-  return `◈ ${title} "${query}"`
+  return `◈ ${runWebSearch(p).title}`
 }
 
 const TOOL_RULES = {
