@@ -11,6 +11,7 @@ import { useRenderer } from "@opentui/solid"
 import { useTerminalDimensions } from "../../util/terminal-dimensions"
 import { batch, createEffect, createMemo, createSignal, For, Match, on, onCleanup, Show, Switch } from "solid-js"
 import { useNewDesigns } from "../../config"
+import { useI18n } from "../../context/i18n"
 import { Keymap } from "../../context/keymap"
 import { MEDIA_VIEWER_Z_INDEX, useMedia, type MediaViewerRequest } from "../../context/media"
 import { useTuiTerminalEnvironment } from "../../context/runtime"
@@ -18,6 +19,8 @@ import { useTheme } from "../../context/theme"
 import { useDialog } from "../../ui/dialog"
 import { usePathActions } from "../../ui/working-directory-actions"
 import { Locale } from "../../util/locale"
+import { stringWidth } from "../../util/string-width"
+import type { Key, Translator } from "../../i18n"
 import path from "node:path"
 import { isPlayableVideo, mediaName, mediaPath, type MediaItem } from "./model"
 import { Control, createTransport, TransportControls } from "./seek-bar"
@@ -29,45 +32,45 @@ const CARD_HEIGHT = 4
 const CARD_GAP = 2
 /** How long a message such as "Volume 80%" stays on the picture. */
 const OSD_MS = 1_200
-const PLAYABLE_HINT = "The viewer plays MP4, MOV and M4V files with H.264 video and AAC audio."
 const KEYS = [
   {
-    title: "Playback",
+    title: "feature.media.playback",
     keys: [
-      ["space", "Play or pause"],
-      ["⇧← ⇧→", "Seek 5 seconds"],
-      [", .", "Step one frame"],
-      ["0–9", "Jump to 0–90%"],
-      ["↑ ↓", "Volume"],
-      ["m", "Mute"],
-      ["l", "Loop"],
+      ["space", "feature.media.toggle"],
+      ["⇧← ⇧→", "feature.media.seek"],
+      [", .", "feature.media.step"],
+      ["0–9", "feature.media.jump"],
+      ["↑ ↓", "feature.media.volume"],
+      ["m", "feature.media.mute"],
+      ["l", "feature.media.loop"],
     ],
   },
   {
-    title: "Navigate",
+    title: "feature.media.navigate",
     keys: [
-      ["← →", "Previous or next"],
-      ["p", "Picture-in-picture"],
-      ["esc", "Close"],
+      ["← →", "feature.media.navigateItems"],
+      ["p", "feature.media.pip"],
+      ["esc", "feature.media.close"],
     ],
   },
   {
-    title: "View",
+    title: "feature.media.view",
     keys: [
-      ["+ -", "Zoom"],
-      ["f", "Fit, fill, actual size"],
-      ["r", "Reset zoom"],
-      ["⇧← ⇧→", "Pan a zoomed picture"],
-      ["drag", "Pan a zoomed picture"],
-      ["i", "Details"],
-      ["c", "Copy path"],
-      ["?", "Keys"],
+      ["+ -", "feature.media.zoom"],
+      ["f", "feature.media.fitOptions"],
+      ["r", "feature.media.zoomReset"],
+      ["⇧← ⇧→", "feature.media.pan"],
+      ["feature.media.drag", "feature.media.pan"],
+      ["i", "feature.media.details"],
+      ["c", "feature.media.copyPath"],
+      ["?", "feature.media.keys"],
     ],
   },
-]
+] as const
 
 /** The fullscreen viewer over a gallery, shown while `useMedia().viewer()` holds a request. */
 export function MediaViewer(props: { request: MediaViewerRequest }) {
+  const { t } = useI18n()
   const media = useMedia()
   const dialog = useDialog()
   const keymap = Keymap.use()
@@ -94,7 +97,7 @@ export function MediaViewer(props: { request: MediaViewerRequest }) {
   const [index, setIndex] = createSignal(props.request.index)
   const [image, setImage] = createSignal<Size>()
   // A failure is its title and explanation lines.
-  const [error, setError] = createSignal<string[]>()
+  const [error, setError] = createSignal<() => string[]>()
   const [view, setView] = createSignal<ZoomView>()
   const [stage, setStage] = createSignal<Size>({ width: 0, height: 0 })
   const [muted, setMuted] = createSignal(props.request.muted ?? false)
@@ -114,7 +117,7 @@ export function MediaViewer(props: { request: MediaViewerRequest }) {
   const scrollKeys = (rows: number) => setKeyScroll(Math.max(0, Math.min(keyOverflow(), keyOffset() + rows)))
 
   const current = () => items[index()]!
-  const failure = createMemo(() => error() ?? unsupported(current()))
+  const failure = createMemo(() => error()?.() ?? unsupported(current(), t))
   const playable = () => current().kind === "video" && !failure()
   const video = () => (playable() ? transport().player() : undefined)
   const metadata = () => transport().metadata()
@@ -183,14 +186,17 @@ export function MediaViewer(props: { request: MediaViewerRequest }) {
     const player = video()
     if (!player) return
     player.pause()
-    seek((Math.round(transport().position() * fps()) + frames) / fps(), frames > 0 ? "Next frame" : "Previous frame")
+    seek(
+      (Math.round(transport().position() * fps()) + frames) / fps(),
+      t(frames > 0 ? "feature.media.nextFrame" : "feature.media.previousFrame"),
+    )
   }
 
   function zoom(next: (value: NonNullable<ReturnType<typeof geometry>>, view: ZoomView) => ZoomView, label?: string) {
     const value = geometry()
     if (!value) return
     setView(next(value, layout()!.view))
-    flash(label ?? (zoomed() ? `Zoom ${percent()}` : "Fit"))
+    flash(label ?? (zoomed() ? t("feature.media.zoomLevel", { percent: percent() }) : t("feature.media.fit")))
   }
 
   function arrow(dx: number, dy: number) {
@@ -204,7 +210,7 @@ export function MediaViewer(props: { request: MediaViewerRequest }) {
     if (dx !== 0) return seek(transport().position() + dx * 5, dx > 0 ? "+5s" : "−5s")
     if (!video()) return
     setVolume((value) => Math.round(Math.max(0, Math.min(1, value - dy * 0.1)) * 10) / 10)
-    flash(`Volume ${Math.round(volume() * 100)}%`)
+    flash(t("feature.media.volumeLevel", { percent: Math.round(volume() * 100) }))
   }
 
   function pip() {
@@ -238,56 +244,70 @@ export function MediaViewer(props: { request: MediaViewerRequest }) {
 
   const toggleMute = () => {
     setMuted((value) => !value)
-    flash(muted() ? "Muted" : `Volume ${Math.round(volume() * 100)}%`)
+    flash(muted() ? t("feature.media.muted") : t("feature.media.volumeLevel", { percent: Math.round(volume() * 100) }))
   }
   const toggleLoop = () => {
     setLoop((value) => !value)
-    flash(loop() ? "Loop on" : "Loop off")
+    flash(t(loop() ? "feature.media.loopOn" : "feature.media.loopOff"))
   }
-  const command = (bind: string, title: string, run: () => void) => ({ bind, title, group: "Media", run })
+  const command = (bind: string, title: string, run: () => void) => ({
+    bind,
+    title,
+    group: t("feature.media.group"),
+    run,
+  })
   Keymap.createLayer(() => ({
     mode: "modal",
     enabled: dialog.stack.length === 0,
     commands: [
-      command("escape,q,ctrl+c", "Close keys, details or viewer", () => {
+      command("escape,q,ctrl+c", t("feature.media.closeViewer"), () => {
         if (keys() || info()) return batch(() => (setKeys(false), setInfo(false)))
         media.closeViewer()
       }),
-      command("[,pageup", "Previous item", () => go(index() - 1)),
-      command("],pagedown", "Next item", () => go(index() + 1)),
-      command("left", "Previous item", () => go(index() - 1)),
-      command("right", "Next item", () => go(index() + 1)),
-      command("up", "Pan up or volume up", () => arrow(0, -1)),
-      command("down", "Pan down or volume down", () => arrow(0, 1)),
-      command("shift+left", "Pan left or seek back", () => arrow(-1, 0)),
-      command("shift+right", "Pan right or seek forward", () => arrow(1, 0)),
-      command("shift+up", "Pan up", () => arrow(0, -1)),
-      command("shift+down", "Pan down", () => arrow(0, 1)),
-      command("space", "Play or pause", () => video() && transport().toggle()),
-      command(".", "Next frame", () => step(1)),
+      command("[,pageup", t("feature.media.previous"), () => go(index() - 1)),
+      command("],pagedown", t("feature.media.next"), () => go(index() + 1)),
+      command("left", t("feature.media.previous"), () => go(index() - 1)),
+      command("right", t("feature.media.next"), () => go(index() + 1)),
+      command("up", t("feature.media.up"), () => arrow(0, -1)),
+      command("down", t("feature.media.down"), () => arrow(0, 1)),
+      command("shift+left", t("feature.media.left"), () => arrow(-1, 0)),
+      command("shift+right", t("feature.media.right"), () => arrow(1, 0)),
+      command("shift+up", t("feature.media.panUp"), () => arrow(0, -1)),
+      command("shift+down", t("feature.media.panDown"), () => arrow(0, 1)),
+      command("space", t("feature.media.toggle"), () => video() && transport().toggle()),
+      command(".", t("feature.media.nextFrame"), () => step(1)),
       ...Array.from({ length: 10 }, (_, digit) =>
-        command(String(digit), `Go to ${digit * 10}%`, () => seek(((metadata()?.duration ?? 0) * digit) / 10)),
+        command(String(digit), t("feature.media.goTo", { percent: digit * 10 }), () =>
+          seek(((metadata()?.duration ?? 0) * digit) / 10),
+        ),
       ),
-      command("m", "Mute", toggleMute),
-      command("l", "Loop", toggleLoop),
-      command("+,=", "Zoom in", () => zoom((value, view) => zoomAt(value, view, 1.5))),
-      command("-", "Zoom out", () => zoom((value, view) => zoomAt(value, view, 1 / 1.5))),
-      command("r", "Reset zoom", () => zoom((value) => initialView(value.source), "Fit")),
-      command("f", "Cycle fit, fill and actual size", () => {
+      command("m", t("feature.media.mute"), toggleMute),
+      command("l", t("feature.media.loop"), toggleLoop),
+      command("+,=", t("feature.media.zoomIn"), () => zoom((value, view) => zoomAt(value, view, 1.5))),
+      command("-", t("feature.media.zoomOut"), () => zoom((value, view) => zoomAt(value, view, 1 / 1.5))),
+      command("r", t("feature.media.zoomReset"), () =>
+        zoom((value) => initialView(value.source), t("feature.media.fit")),
+      ),
+      command("f", t("feature.media.cycleFit"), () => {
         const value = geometry()
         if (!value) return
         const fill = fillZoom(value)
         const actual = actualZoom(value, media.cellPixels())
         const target = [fill, actual].sort((a, b) => a - b).find((target) => target > layout()!.view.zoom + 1e-3) ?? 1
-        zoom((_, view) => ({ ...view, zoom: target }), target === 1 ? "Fit" : target === fill ? "Fill" : "Actual size")
+        zoom(
+          (_, view) => ({ ...view, zoom: target }),
+          t(target === 1 ? "feature.media.fit" : target === fill ? "feature.media.fill" : "feature.media.actualSize"),
+        )
       }),
-      command("i", "Media details", () => setInfo((value) => !value)),
-      command("c", "Copy path", () => (mediaPath(current()) ? fileActions.copy() : flash("No file to copy"))),
-      command("?,shift+?,shift+/", "Keys", () => {
+      command("i", t("feature.media.mediaDetails"), () => setInfo((value) => !value)),
+      command("c", t("feature.media.copyPath"), () =>
+        mediaPath(current()) ? fileActions.copy() : flash(t("feature.media.noFile")),
+      ),
+      command("?,shift+?,shift+/", t("feature.media.keys"), () => {
         setKeyScroll(0)
         setKeys((value) => !value)
       }),
-      command("p", "Picture-in-picture", pip),
+      command("p", t("feature.media.pip"), pip),
     ],
   }))
 
@@ -329,39 +349,51 @@ export function MediaViewer(props: { request: MediaViewerRequest }) {
     const area = layout()
     const bytes = item.path ? Bun.file(item.path).size : 0
     const rows = [
-      ["Name", Locale.truncateMiddle(mediaName(item), 40)],
-      ["Type", item.mime || item.kind],
-      ["Resolution", facts() ? `${facts()!.width}×${facts()!.height}` : "…"],
-      item.kind === "video" && ["Duration", metadata() ? formatDuration(metadata()!.duration) : "…"],
-      item.kind === "video" && ["Frame rate", metadata()?.fps ? `${+metadata()!.fps.toFixed(2)} fps` : "…"],
+      [t("feature.media.name"), Locale.truncateMiddle(mediaName(item), 40)],
+      [t("feature.media.type"), item.mime || item.kind],
+      [t("feature.media.resolution"), facts() ? `${facts()!.width}×${facts()!.height}` : "…"],
+      item.kind === "video" && [t("feature.media.duration"), metadata() ? formatDuration(metadata()!.duration) : "…"],
       item.kind === "video" && [
-        "Sound",
+        t("feature.media.frameRate"),
+        metadata()?.fps ? `${+metadata()!.fps.toFixed(2)} fps` : "…",
+      ],
+      item.kind === "video" && [
+        t("feature.media.sound"),
         !metadata()?.hasAudio
-          ? "none"
+          ? t("feature.media.noSound")
           : remote
-            ? "off in a remote session"
+            ? t("feature.media.remoteSound")
             : muted()
-              ? "muted"
+              ? t("feature.media.soundMuted")
               : `${Math.round(volume() * 100)}%`,
       ],
       item.kind === "video" && [
-        "Quality",
-        transport().tier() ? `reduced to keep up (tier ${transport().tier()})` : "full size",
+        t("feature.media.quality"),
+        transport().tier() ? t("feature.media.reduced", { tier: transport().tier() }) : t("feature.media.fullSize"),
       ],
-      bytes > 0 && ["Size", bytes >= 1e6 ? `${(bytes / 1e6).toFixed(1)} MB` : `${Math.ceil(bytes / 1e3)} KB`],
+      bytes > 0 && [
+        t("feature.media.size"),
+        bytes >= 1e6 ? `${(bytes / 1e6).toFixed(1)} MB` : `${Math.ceil(bytes / 1e3)} KB`,
+      ],
       [
-        "Protocol",
+        t("feature.media.protocol"),
         media.protocol() === "kitty"
           ? `kitty · ${fileState() === "ready" ? "file" : fileState() === "probing" ? "probing" : "raw"}`
           : media.protocol(),
       ],
       [
-        "Zoom",
+        t("feature.media.zoom"),
         area && zoomed()
-          ? `${percent()} · ${area.crop.width}×${area.crop.height} at ${area.crop.left},${area.crop.top}`
-          : "fit",
+          ? t("feature.media.crop", {
+              percent: percent(),
+              width: area.crop.width,
+              height: area.crop.height,
+              x: area.crop.left,
+              y: area.crop.top,
+            })
+          : t("feature.media.fitLower"),
       ],
-      mediaPath(item) && ["Path", Locale.truncateMiddle(mediaPath(item)!, 40)],
+      mediaPath(item) && [t("feature.media.path"), Locale.truncateMiddle(mediaPath(item)!, 40)],
     ]
     return rows.filter((row): row is string[] => Array.isArray(row))
   }
@@ -369,7 +401,7 @@ export function MediaViewer(props: { request: MediaViewerRequest }) {
   function VideoStage(stageProps: { item: MediaItem }) {
     const file = createVideoFile(() => stageProps.item)
     createEffect(() => {
-      if (file().failed) setError(["Couldn't load this video", "No source could supply its bytes."])
+      if (file().failed) setError(() => () => [t("feature.media.videoLoadFailed"), t("feature.media.noSource")])
     })
     return (
       <Show when={file().path}>
@@ -385,7 +417,9 @@ export function MediaViewer(props: { request: MediaViewerRequest }) {
             width="100%"
             height="100%"
             {...transport().events}
-            onError={(cause) => setError(["Can't play this video", cause.message, PLAYABLE_HINT])}
+            onError={(cause) =>
+              setError(() => () => [t("feature.media.videoFailed"), cause.message, t("feature.media.playable")])
+            }
           />
         )}
       </Show>
@@ -395,7 +429,7 @@ export function MediaViewer(props: { request: MediaViewerRequest }) {
   function ImageStage(stageProps: { item: MediaItem }) {
     const source = createImageSource(() => stageProps.item)
     createEffect(() => {
-      if (source.failed()) setError(["Couldn't load this image"])
+      if (source.failed()) setError(() => () => [t("feature.media.imageLoadFailed")])
     })
     return (
       <image
@@ -445,7 +479,7 @@ export function MediaViewer(props: { request: MediaViewerRequest }) {
         </text>
         <box flexDirection="row" gap={2} flexShrink={0}>
           <text fg={theme.text.muted} selectable={false}>
-            {`${index() + 1} of ${items.length}`}
+            {t("feature.media.position", { index: index() + 1, count: items.length })}
           </text>
           <text fg={theme.text.muted} selectable={false} {...closeClick}>
             esc
@@ -549,7 +583,7 @@ export function MediaViewer(props: { request: MediaViewerRequest }) {
             border
             borderStyle="rounded"
             borderColor={theme.border.base}
-            title=" Details "
+            title={` ${t("feature.media.details")} `}
             titleColor={theme.text.base}
             paddingX={1}
             flexDirection="column"
@@ -558,7 +592,10 @@ export function MediaViewer(props: { request: MediaViewerRequest }) {
             <For each={infoRows()}>
               {(row) => (
                 <text wrapMode="none" truncate flexShrink={0} selectable={false}>
-                  <span style={{ fg: theme.text.muted }}>{row[0]!.padEnd(12)}</span>
+                  <span style={{ fg: theme.text.muted }}>
+                    {row[0]}
+                    {" ".repeat(Math.max(0, 12 - stringWidth(row[0]!)))}
+                  </span>
                   <span style={{ fg: theme.text.base }}>{row[1]}</span>
                 </text>
               )}
@@ -625,7 +662,7 @@ export function MediaViewer(props: { request: MediaViewerRequest }) {
             border
             borderStyle="rounded"
             borderColor={theme.border.base}
-            title=" Keys "
+            title={` ${t("feature.media.keys")} `}
             titleColor={theme.text.base}
             backgroundColor={theme.background.raised.base}
             paddingX={2}
@@ -646,15 +683,21 @@ export function MediaViewer(props: { request: MediaViewerRequest }) {
                 {(group) => (
                   <box flexDirection="column" paddingBottom={1}>
                     <text fg={theme.text.base} attributes={TextAttributes.BOLD} wrapMode="none" selectable={false}>
-                      {group.title}
+                      {t(group.title)}
                     </text>
-                    <For each={group.keys}>
-                      {(key) => (
-                        <text wrapMode="none" selectable={false}>
-                          <span style={{ fg: theme.text.base }}>{key[0]!.padEnd(7)}</span>
-                          <span style={{ fg: theme.text.muted }}>{key[1]}</span>
-                        </text>
-                      )}
+                    <For each={group.keys as readonly (readonly [string, Key])[]}>
+                      {([bind, title]) => {
+                        const label = () => (bind === "feature.media.drag" ? t(bind) : bind)
+                        return (
+                          <text wrapMode="none" selectable={false}>
+                            <span style={{ fg: theme.text.base }}>
+                              {label()}
+                              {" ".repeat(Math.max(0, 7 - stringWidth(label())))}
+                            </span>
+                            <span style={{ fg: theme.text.muted }}>{t(title)}</span>
+                          </text>
+                        )
+                      }}
                     </For>
                   </box>
                 )}
@@ -719,9 +762,13 @@ function Card(props: { item: MediaItem; width: number; current: boolean; onOpen:
   )
 }
 
-function unsupported(item: MediaItem) {
-  if (item.kind === "other") return ["No preview for this file", item.mime]
-  if (item.kind === "video" && !isPlayableVideo(item)) return [`Can't play ${item.mime || "this video"}`, PLAYABLE_HINT]
+function unsupported(item: MediaItem, t: Translator<Key>) {
+  if (item.kind === "other") return [t("feature.media.noPreview"), item.mime]
+  if (item.kind === "video" && !isPlayableVideo(item))
+    return [
+      item.mime ? t("feature.media.cannotPlayType", { type: item.mime }) : t("feature.media.videoFailed"),
+      t("feature.media.playable"),
+    ]
   return undefined
 }
 

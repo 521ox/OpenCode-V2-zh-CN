@@ -1,5 +1,6 @@
 import type { UsageLimitsBudget, UsageLimitsInfo } from "@opencode/client"
 import type { GoRefusal } from "@opencode/schema/go-refusal"
+import { translate, type Locale } from "../i18n"
 
 /** A model as the usage limits read it: its OpenCode IDs, its price and context window, and its provider. */
 export type LimitedModel = {
@@ -83,36 +84,35 @@ export function formatDollars(value: number) {
 }
 
 /** When limits reset: the day, with the time unless it is midnight here, or just the time when that is today. */
-export function formatReset(at: number) {
+export function formatReset(at: number, locale: Locale = "en") {
   const date = new Date(at)
   // ICU puts a narrow no-break space before AM/PM, which terminals may draw at the wrong width.
-  const time = date.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }).replace(/\u202f/g, " ")
-  if (date.toDateString() === new Date().toDateString()) return `${time} today`
-  const day = date.toLocaleDateString("en-US", { month: "short", day: "numeric" })
-  return date.getHours() === 0 && date.getMinutes() === 0 ? day : `${day}, ${time}`
+  const time = date
+    .toLocaleTimeString(locale === "zh" ? "zh-CN" : "en-US", { hour: "numeric", minute: "2-digit" })
+    .replace(/\u202f/g, " ")
+  if (date.toDateString() === new Date().toDateString()) return translate(locale, "main.usage.date.today", { time })
+  const day = formatDay(at, locale)
+  return date.getHours() === 0 && date.getMinutes() === 0 ? day : translate(locale, "main.usage.date.at", { day, time })
 }
 
 /** A day as limits read it, such as "Dec 20". */
-export function formatDay(at: number) {
-  return new Date(at).toLocaleDateString("en-US", { month: "short", day: "numeric" })
+export function formatDay(at: number, locale: Locale = "en") {
+  return new Date(at).toLocaleDateString(locale === "zh" ? "zh-CN" : "en-US", { month: "short", day: "numeric" })
 }
 
 /** A Go usage window as people say it: 5-hour, weekly or monthly. */
-export function goWindowName(limitName: string | undefined) {
+export function goWindowName(limitName: string | undefined, locale: Locale = "en") {
+  if (locale === "zh") {
+    if (limitName === "5 hour") return translate(locale, "main.usage.go.rolling")
+    if (limitName === "weekly") return translate(locale, "main.usage.go.weekly")
+    if (limitName === "monthly") return translate(locale, "main.usage.go.monthly")
+  }
   return limitName === "5 hour" ? "5-hour" : limitName
 }
 
 /** The label for a next step OpenCode Console offers on a Go refusal, naming `plan` where it renews or resumes. */
-export function goActionLabel(kind: GoRefusal.ActionKind, plan = "Go") {
-  return {
-    renew: `Renew ${plan}`,
-    pay: "Pay for next month",
-    update_payment: "Update payment method",
-    resume: `Resume ${plan}`,
-    extra_usage: "Turn on Use balance",
-    upgrade: "Upgrade to Go Plus",
-    add_balance: "Add balance",
-  }[kind]
+export function goActionLabel(kind: GoRefusal.ActionKind, plan = "Go", locale: Locale = "en") {
+  return translate(locale, `main.usage.go.action.${kind}`, { plan })
 }
 
 /** When a refused request's limit resets: OpenCode Console names it `resetsAt` in every protocol's error envelope. */
@@ -144,31 +144,35 @@ export function goLimitLink(error: { readonly response?: { readonly body: string
  * Who spends from a limit and, when it pools spend across models, which ones. A limit on each model separately names
  * only who spends from it.
  */
-export function limitScope(budget: UsageLimitsBudget, workspace: string | undefined) {
+export function limitScope(budget: UsageLimitsBudget, workspace: string | undefined, locale: Locale = "en") {
   const who =
     budget.scope === "each"
-      ? "Only you"
+      ? translate(locale, "main.usage.scope.onlyYou")
       : budget.shared
-        ? `Everyone in ${workspace ?? "the workspace"}`
-        : "You and others"
+        ? translate(locale, "main.usage.scope.everyone", {
+            workspace: workspace ?? translate(locale, "main.usage.scope.workspace"),
+          })
+        : translate(locale, "main.usage.scope.others")
   if (budget.per === "model") return who
-  return `${who} · ${limitModels(budget)}`
+  return `${who} · ${limitModels(budget, locale)}`
 }
 
-function limitModels(budget: UsageLimitsBudget) {
-  if (budget.coverage === "all") return "All models"
-  const vendors = budget.vendors.length > 0 ? list(budget.vendors) : undefined
-  const price = budget.inputPriceAtLeast === undefined ? undefined : `${formatDollars(budget.inputPriceAtLeast)} per 1M`
-  if (vendors && price) return `${vendors} models over ${price}`
-  if (vendors) return `All ${vendors} models`
-  if (price) return `Models over ${price}`
+function limitModels(budget: UsageLimitsBudget, locale: Locale) {
+  if (budget.coverage === "all") return translate(locale, "main.usage.scope.all")
+  const vendors =
+    budget.vendors.length > 0
+      ? new Intl.ListFormat(locale === "zh" ? "zh-CN" : "en-US", { style: "long", type: "conjunction" }).format(
+          budget.vendors,
+        )
+      : undefined
+  const price = budget.inputPriceAtLeast === undefined ? undefined : formatDollars(budget.inputPriceAtLeast)
+  if (vendors && price) return translate(locale, "main.usage.scope.vendorsOver", { vendors, price })
+  if (vendors) return translate(locale, "main.usage.scope.vendors", { vendors })
+  if (price) return translate(locale, "main.usage.scope.over", { price })
   const names = budget.models.map((model) => model.name)
-  if (names.length > 3) return `${names.slice(0, 3).join(", ")} +${names.length - 3} more`
+  if (names.length > 3)
+    return translate(locale, "main.usage.scope.more", { names: names.slice(0, 3).join(", "), count: names.length - 3 })
   return names.join(", ")
-}
-
-function list(items: readonly string[]) {
-  return new Intl.ListFormat("en-US", { style: "long", type: "conjunction" }).format(items)
 }
 
 function limit(budget: UsageLimitsBudget, spent: number): ModelLimit {

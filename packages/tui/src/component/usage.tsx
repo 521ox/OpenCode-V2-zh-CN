@@ -3,6 +3,8 @@ import { GoRefusal } from "@opencode/schema/go-refusal"
 import { TextAttributes } from "@opentui/core"
 import { createEffect, createMemo, createSignal, For, Match, onCleanup, onMount, Show, Switch } from "solid-js"
 import { useData } from "../context/data"
+import { useI18n } from "../context/i18n"
+import type { Key, Locale, Translator } from "../i18n"
 import { Keymap } from "../context/keymap"
 import { useLocal } from "../context/local"
 import { useLocation } from "../context/location"
@@ -67,16 +69,17 @@ export function useUsageLimits() {
 }
 
 /** How a model's limits read where they are short on space: nothing while there's plenty left. */
-export function limitLabel(usage: ModelUsage | undefined, model: ModelInfo) {
+export function limitLabel(usage: ModelUsage | undefined, model: ModelInfo, t: Translator<Key>) {
   if (!usage) return undefined
   const level = usageLevel(usage, model)
   if (level === "plenty") return undefined
-  if (level === "reached") return { text: "Limit reached", danger: true }
-  return { text: `${formatDollars(usage.left)} left`, danger: level === "out" }
+  if (level === "reached") return { text: t("main.usage.reached"), danger: true }
+  return { text: t("main.usage.left", { amount: formatDollars(usage.left) }), danger: level === "out" }
 }
 
 /** `/usage`: the models the workspace limits, with what each has left. */
 export function DialogUsage() {
+  const { t, locale } = useI18n()
   const limits = useUsageLimits()
   const dialog = useDialog()
   const theme = useTheme().surface("dialog")
@@ -95,7 +98,11 @@ export function DialogUsage() {
   const go = createMemo(() => {
     const value = limits.go()
     if (!value) return []
-    return GO_WINDOWS.map(([window, title]) => ({ title, value: `go:${window}`, meter: value[window] }))
+    return GO_WINDOWS.map((window) => ({
+      title: t(`main.usage.go.${window}`),
+      value: `go:${window}`,
+      meter: value[window],
+    }))
   })
   // Spend shared between models would look counted twice on every row, so only the selected one shows it.
   const [active, setActive] = createSignal<string>()
@@ -107,30 +114,35 @@ export function DialogUsage() {
       <Match when={limits.info()}>
         {(info) => (
           <DialogSelect
-            title="Usage"
+            title={t("main.usage.title")}
             description={[
-              info().workspace.name ? `Workspace: ${info().workspace.name}` : undefined,
+              info().workspace.name ? t("main.usage.workspace", { name: info().workspace.name! }) : undefined,
               rows().length > 0
-                ? `${go().length > 0 ? "Console limits reset" : "Resets"} ${formatReset(resets())}`
+                ? t(go().length > 0 ? "main.usage.consoleReset" : "main.usage.reset", {
+                    when: formatReset(resets(), locale()),
+                  })
                 : undefined,
             ]
               .filter(Boolean)
               .join(" · ")}
-            placeholder="Search models"
+            placeholder={t("main.usage.searchModels")}
             options={[
               ...go().map((row) => ({
                 title: row.title,
                 value: row.value,
                 category: "OpenCode Go",
-                description: `resets ${formatReset(row.meter.resetsAt)}`,
-                footer: `${Math.round(row.meter.percent)}% used`,
+                description: t("main.usage.resetLower", { when: formatReset(row.meter.resetsAt, locale()) }),
+                footer: t("main.usage.percentUsed", { percent: Math.round(row.meter.percent) }),
                 footerColor: row.meter.limited ? theme.text.feedback.error.base : undefined,
               })),
               ...rows().map((row) => ({
                 title: row.model.name,
                 value: key(row.model),
-                category: go().length > 0 ? "Console limits" : undefined,
-                footer: selected() === key(row.model) ? `${formatDollars(row.usage.left)} left` : undefined,
+                category: go().length > 0 ? t("main.usage.consoleLimits") : undefined,
+                footer:
+                  selected() === key(row.model)
+                    ? t("main.usage.left", { amount: formatDollars(row.usage.left) })
+                    : undefined,
                 footerColor:
                   row.level === "out" || row.level === "reached" ? theme.text.feedback.error.base : undefined,
                 onSelect: () => dialog.replace(() => <DialogUsageModel model={row.model} />),
@@ -140,7 +152,7 @@ export function DialogUsage() {
             emptyView={
               <box paddingLeft={DIALOG_LIST_INSET} paddingRight={DIALOG_LIST_INSET}>
                 <text fg={theme.text.muted} wrapMode="word">
-                  No limits apply to your models. Paid models stop only if the workspace runs out of credits.
+                  {t("main.usage.empty")}
                 </text>
               </box>
             }
@@ -148,15 +160,15 @@ export function DialogUsage() {
         )}
       </Match>
       <Match when={limits.info() === null}>
-        <DialogLayout header={<DialogHeader title="Usage" />}>
+        <DialogLayout header={<DialogHeader title={t("main.usage.title")} />}>
           <text fg={theme.text.muted} wrapMode="word">
-            Sign in to OpenCode Console with /connect to see your workspace's usage limits.
+            {t("main.usage.signIn")}
           </text>
         </DialogLayout>
       </Match>
       <Match when={true}>
-        <DialogLayout header={<DialogHeader title="Usage" />}>
-          <text fg={theme.text.muted}>Loading…</text>
+        <DialogLayout header={<DialogHeader title={t("main.usage.title")} />}>
+          <text fg={theme.text.muted}>{t("main.usage.loading")}</text>
         </DialogLayout>
       </Match>
     </Switch>
@@ -165,6 +177,7 @@ export function DialogUsage() {
 
 /** Every limit on one model, the one setting what's left marked. */
 export function DialogUsageModel(props: { model: ModelInfo }) {
+  const { t, locale } = useI18n()
   const limits = useUsageLimits()
   const theme = useTheme().surface("dialog")
   const usage = () => limits.usage(props.model)
@@ -182,24 +195,29 @@ export function DialogUsageModel(props: { model: ModelInfo }) {
         <DialogHeader
           titleView={
             <text fg={theme.text.base}>
-              <span style={{ fg: theme.text.muted }}>Usage › </span>
+              <span style={{ fg: theme.text.muted }}>{t("main.usage.title")} › </span>
               {props.model.name}
             </text>
           }
         />
       }
     >
-      <Show when={usage()} fallback={<text fg={theme.text.muted}>No limits apply to {props.model.name}.</text>}>
+      <Show
+        when={usage()}
+        fallback={<text fg={theme.text.muted}>{t("main.usage.noModelLimits", { model: props.model.name })}</text>}
+      >
         {(value) => (
           <box gap={1}>
             <box>
               <text fg={short() ? theme.text.feedback.error.base : theme.text.base} attributes={TextAttributes.BOLD}>
-                {formatDollars(value().left)} remaining
+                {t("main.usage.remaining", { amount: formatDollars(value().left) })}
               </text>
-              <text fg={theme.text.muted}>Resets {formatReset(value().resetsAt)}</text>
+              <text fg={theme.text.muted}>
+                {t("main.usage.reset", { when: formatReset(value().resetsAt, locale()) })}
+              </text>
             </box>
             <box>
-              <text fg={theme.text.muted}>Limits</text>
+              <text fg={theme.text.muted}>{t("main.usage.limits")}</text>
               <For each={value().limits}>
                 {(item, index) => (
                   <box>
@@ -216,11 +234,14 @@ export function DialogUsageModel(props: { model: ModelInfo }) {
                       >
                         {index() === 0 ? "•" : "-"}{" "}
                       </span>
-                      {formatDollars(item.spent)} used of {formatDollars(item.budget.limit)}
+                      {t("main.usage.spend", {
+                        spent: formatDollars(item.spent),
+                        limit: formatDollars(item.budget.limit),
+                      })}
                     </text>
                     <box paddingLeft={2}>
                       <text fg={theme.text.muted} wrapMode="word">
-                        {limitScope(item.budget, workspace())}
+                        {limitScope(item.budget, workspace(), locale())}
                       </text>
                     </box>
                   </box>
@@ -234,17 +255,14 @@ export function DialogUsageModel(props: { model: ModelInfo }) {
   )
 }
 
-const GO_WINDOWS = [
-  ["rolling", "5-hour"],
-  ["weekly", "Weekly"],
-  ["monthly", "Monthly"],
-] as const
+const GO_WINDOWS = ["rolling", "weekly", "monthly"] as const
 
 // Each warning shows once per model while OpenCode runs, however many sessions use the model.
 const warned = new Set<string>()
 
 /** Reloads limits as the session's turns end, and warns once as the selected model runs low and once at its limit. */
 export function useUsageAlerts(sessionID: () => string) {
+  const { t, locale } = useI18n()
   const data = useData()
   const local = useLocal()
   const toast = useToast()
@@ -269,24 +287,28 @@ export function useUsageAlerts(sessionID: () => string) {
     warned.add(key)
     if (level === "reached") {
       toast.show({
-        title: `${model.name} limit reached`,
-        message: `Resets ${formatReset(usage.resetsAt)}`,
+        title: t("main.usage.modelReached", { model: model.name }),
+        message: t("main.usage.reset", { when: formatReset(usage.resetsAt, locale()) }),
         variant: "error",
-        action: { label: "Switch model", run: () => keymap.dispatch("model.list") },
+        action: { label: t("main.usage.switchModel"), run: () => keymap.dispatch("model.list") },
       })
       return
     }
     toast.show({
-      title: `Running low on ${model.name}`,
-      message: `${formatDollars(usage.left)} left · resets ${formatReset(usage.resetsAt)}`,
+      title: t("main.usage.low", { model: model.name }),
+      message: t("main.usage.lowDetails", {
+        amount: formatDollars(usage.left),
+        when: formatReset(usage.resetsAt, locale()),
+      }),
       variant: "warning",
-      action: { label: "View usage", run: () => keymap.dispatch("usage.show") },
+      action: { label: t("main.slash.usage"), run: () => keymap.dispatch("usage.show") },
     })
   })
 }
 
 /** Why a turn stopped at a usage limit or for lack of credits, and how to keep going; nothing for other errors. */
 export function useLimitNotice(message: () => SessionMessageAssistant) {
+  const { t, locale } = useI18n()
   const limits = useUsageLimits()
   const shortcut = Keymap.useShortcut("model.list")
   return createMemo(() => {
@@ -294,31 +316,37 @@ export function useLimitNotice(message: () => SessionMessageAssistant) {
     const error = value.error
     if (!error) return
     const reset = refusalReset(error) ?? retryReset(error, value.time.completed ?? value.time.created)
-    const resets = reset === undefined ? "" : `Resets ${formatReset(reset)}. `
+    const resets = reset === undefined ? "" : t("main.usage.resetSentence", { when: formatReset(reset, locale()) })
     const name =
       limits.models().find((item) => item.providerID === value.model.providerID && item.id === value.model.id)?.name ??
       value.model.id
-    const go = goNotice(error, resets, limits.fromConsole(value.model.providerID))
+    const go = goNotice(error, resets, limits.fromConsole(value.model.providerID), t, locale())
     if (go) return { ...go, key: shortcut() ?? "/models" }
     if (error.type === "provider.go-limit")
       return {
-        title: `OpenCode Go ${[goLimitName(error), "usage limit reached"].filter(Boolean).join(" ")}`,
-        body: `${resets}Switch to a free model with`,
+        title: t("main.usage.go.reached", { plan: "Go", window: windowPrefix(goLimitName(error), locale(), true) }),
+        body: resets + t("main.usage.useFree"),
         key: shortcut() ?? "/models",
-        link: { label: "Or turn on Use balance on your Go page to keep going now:", href: goLimitLink(error) },
+        link: { label: t("main.usage.go.useBalanceNow"), href: goLimitLink(error) },
       }
     if (error.type === "provider.model-budget-limit")
-      return { title: `${name} usage limit reached`, body: `${resets}Switch model with`, key: shortcut() ?? "/models" }
+      return {
+        title: t("main.usage.modelUsageReached", { model: name }),
+        body: resets + t("main.usage.useModel"),
+        key: shortcut() ?? "/models",
+      }
     if (error.type === "provider.budget-limit")
       return {
-        title: "Usage limit reached",
-        body: `${resets}Paid models are paused. Switch to a free model with`,
+        title: t("main.usage.usageReached"),
+        body: resets + t("main.usage.paidPaused") + t("main.usage.useFree"),
         key: shortcut() ?? "/models",
       }
     if (error.status === 402 && limits.served(value.model.providerID))
       return {
-        title: `${limits.info()?.workspace.name ?? "Your workspace"} is out of credits`,
-        body: "Paid models are paused until an admin adds credits in OpenCode Console.",
+        title: t("main.usage.outOfCredits", {
+          workspace: limits.info()?.workspace.name ?? t("main.usage.yourWorkspace"),
+        }),
+        body: t("main.usage.paidPausedAdmin"),
       }
     return undefined
   })
@@ -329,11 +357,17 @@ export function useLimitNotice(message: () => SessionMessageAssistant) {
  * Console offers in its metadata. Without an offered step it is left to the notice or error line shown before, except
  * that a limit or empty balance names who can take the step.
  */
-function goNotice(error: NonNullable<SessionMessageAssistant["error"]>, resets: string, fromConsole: boolean) {
+function goNotice(
+  error: NonNullable<SessionMessageAssistant["error"]>,
+  resets: string,
+  fromConsole: boolean,
+  t: Translator<Key>,
+  locale: Locale,
+) {
   // Console's free limit says the workspace has Go while this client is still on a free model: the fix is to pick a
   // Go model, not a step in Console's metadata.
   if (error.type === "provider.go-active")
-    return { title: "OpenCode Go is active", body: "Switch to an OpenCode Go model with" }
+    return { title: t("main.usage.go.active"), body: t("main.usage.go.useModel") }
   // Any provider can answer 402 with a body, so only OpenCode Console's own gets Go's wording.
   const funding = error.status === 402 && fromConsole
   if (!funding && error.type !== "provider.go-limit" && error.type !== "provider.go-access") return
@@ -341,50 +375,60 @@ function goNotice(error: NonNullable<SessionMessageAssistant["error"]>, resets: 
   if (!refusal) return
   const plan = GoRefusal.planName(refusal.product)
   const links = [refusal.action, refusal.secondary].flatMap((action) =>
-    action ? [{ label: `${goActionLabel(action.kind, plan)}:`, href: action.url }] : [],
+    action
+      ? [
+          {
+            label: t("main.usage.go.actionLink", { action: goActionLabel(action.kind, plan, locale) }),
+            href: action.url,
+          },
+        ]
+      : [],
   )
   // Console offers no step to a plain member or a service key, only who can take it, so the notice says the same.
-  const admin = (text: string) => (links.length > 0 ? "" : `${text} `)
+  const admin = (key: Key) => (links.length > 0 ? "" : t(key))
   if (funding) {
     if (refusal.source === undefined || (links.length === 0 && refusal.workspace === undefined)) return
-    const title = refusal.source === "go_balance" ? "OpenCode Go limit used up" : "Your balance is empty"
-    const empty = refusal.source === "go_balance" ? "Your balance has run out. " : ""
+    const title = t(refusal.source === "go_balance" ? "main.usage.go.usedUp" : "main.usage.balanceEmpty")
+    const empty = refusal.source === "go_balance" ? t("main.usage.balanceRanOut") : ""
     return {
       title,
-      body: `${empty}${admin("An owner or admin can add balance.")}Switch to a free model with`,
+      body: empty + admin("main.usage.balanceAdmin") + t("main.usage.useFree"),
       links,
     }
   }
   if (error.type === "provider.go-limit") {
-    const title = `OpenCode ${plan} ${[goWindowName(refusal.limitName), "limit reached"].filter(Boolean).join(" ")}`
+    const title = t("main.usage.go.limitReached", { plan, window: windowPrefix(refusal.limitName, locale) })
     if (links.length === 0 && refusal.workspace === undefined) return
     return {
       title,
-      body: `${resets}${admin("An owner or admin can turn on Use balance.")}Switch to a free model with`,
+      body: resets + admin("main.usage.go.balanceAdmin") + t("main.usage.useFree"),
       links,
     }
   }
   if (links.length === 0) return
-  const body = (text: string) => ({ body: `${text} Switch to a free model with`, links })
+  const body = (text: string) => ({ body: text + t("main.usage.useFree"), links })
   if (refusal.reason === "ended")
-    return { title: `OpenCode ${plan} has ended`, ...body("Your sessions and settings are unchanged.") }
+    return { title: t("main.usage.go.ended", { plan }), ...body(t("main.usage.go.unchanged")) }
   if (refusal.reason === "paused")
     return refusal.resumesAt === undefined
-      ? { title: `OpenCode ${plan} is paused`, ...body("It resumes on its own at the end of the pause.") }
+      ? { title: t("main.usage.go.paused", { plan }), ...body(t("main.usage.go.resumes")) }
       : {
-          title: `OpenCode ${plan} is paused until ${formatDay(refusal.resumesAt)}`,
-          ...body("It resumes on its own then."),
+          title: t("main.usage.go.pausedUntil", { plan, day: formatDay(refusal.resumesAt, locale) }),
+          ...body(t("main.usage.go.resumesThen")),
         }
   if (refusal.reason === "lapsed")
     return {
-      title: `OpenCode ${plan} is waiting for its renewal`,
+      title: t("main.usage.go.lapsed", { plan }),
       ...body(
-        refusal.action?.kind === "pay"
-          ? `${plan} comes back as soon as next month is paid.`
-          : `${plan} comes back once the payment method is updated.`,
+        t(refusal.action?.kind === "pay" ? "main.usage.go.payToResume" : "main.usage.go.updateToResume", { plan }),
       ),
     }
   return undefined
+}
+
+function windowPrefix(name: string | undefined, locale: Locale, rawEnglish = false) {
+  const label = rawEnglish && locale === "en" ? name : goWindowName(name, locale)
+  return label ? `${label}${locale === "en" ? " " : ""}` : ""
 }
 
 export function UsageLimitNotice(props: {
@@ -396,6 +440,7 @@ export function UsageLimitNotice(props: {
     links?: ReadonlyArray<{ label: string; href: string }>
   }
 }) {
+  const { t } = useI18n()
   const theme = useTheme()
   return (
     <box
@@ -414,7 +459,8 @@ export function UsageLimitNotice(props: {
           {(key) => (
             <>
               {" "}
-              <span style={{ fg: theme.text.base }}>{key()}</span> to continue.
+              <span style={{ fg: theme.text.base }}>{key()}</span>
+              {t("main.usage.continue")}
             </>
           )}
         </Show>

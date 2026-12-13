@@ -40,6 +40,28 @@ test("unknown help text is not passed through a sentence replacement engine", ()
   expect(formatter.formatHelpDoc({ ...doc, description: raw })).toContain(raw)
 })
 
+test("Mini --session help describes both continuing and creating a session", () => {
+  const mini: HelpDoc.HelpDoc = {
+    ...doc,
+    usage: "opencode mini --session SESSION_ID",
+    flags: [
+      {
+        name: "session",
+        aliases: ["s"],
+        type: "string",
+        description: Option.some("Session ID to continue, or to create if it does not exist"),
+        required: false,
+      },
+    ],
+    args: [],
+  }
+  const base = CliOutput.defaultFormatter({ colors: false })
+  const chinese = cliFormatter(() => "zh", base).formatHelpDoc(mini)
+  expect(chinese).toContain("要继续的会话 ID；若不存在则创建")
+  expect(chinese).toContain(mini.usage)
+  expect(cliFormatter(() => "en", base).formatHelpDoc(mini)).toBe(base.formatHelpDoc(mini))
+})
+
 test("parser error prefix leaves the native error and argument values intact", () => {
   const base = CliOutput.defaultFormatter({ colors: false })
   const error = new CliError.UnrecognizedOption({

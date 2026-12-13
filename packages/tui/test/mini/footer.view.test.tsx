@@ -1709,6 +1709,32 @@ test("direct footer keeps leader variant binding inactive when leader is disable
   }
 })
 
+test.each(["zh", "en"] as const)(
+  "Mini renders the stock slash description and custom text at 52 columns (%s)",
+  async (locale) => {
+    const app = await renderFooter({
+      width: 52,
+      tuiConfig: { ...createTuiResolvedConfig(), locale },
+      commands: [
+        command({ name: "init", description: "guided AGENTS.md setup" }),
+        command({ name: "review", description: "Project {{raw}}" }),
+      ],
+    })
+    try {
+      await app.renderOnce()
+      await app.mockInput.typeText("/i")
+      await app.renderOnce()
+      expect(app.captureCharFrame()).toContain(locale === "zh" ? "引导配置 AGENTS.md" : "guided AGENTS.md setup")
+      app.mockInput.pressBackspace()
+      await app.mockInput.typeText("rev")
+      await app.renderOnce()
+      expect(app.captureCharFrame()).toContain("Project {{raw}}")
+    } finally {
+      app.cleanup()
+    }
+  },
+)
+
 test("direct footer submits slash autocomplete selections without dispatching shell completions", async () => {
   const submits: RunPrompt[] = []
   const app = await renderFooter({

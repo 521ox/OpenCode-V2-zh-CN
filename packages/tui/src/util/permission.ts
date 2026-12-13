@@ -55,10 +55,9 @@ export function permissionPresentation(
 
   if (action === "glob" || action === "grep") {
     const pattern = text(input.pattern) || resources[0] || ""
-    const title = action === "glob" ? "Glob" : "Grep"
     return {
       icon: "✱",
-      title: `${title} "${pattern}"`,
+      title: t(action === "glob" ? "main.permission.glob" : "main.permission.grep", { pattern }),
       lines: pattern ? [t("main.permission.pattern", { pattern })] : [],
     }
   }
@@ -86,8 +85,8 @@ export function permissionPresentation(
     const url = text(input.url) || text(metadata.url)
     return {
       icon: "%",
-      title: `WebFetch ${url}`,
-      lines: url ? [`URL: ${url}`] : [],
+      title: t("main.permission.fetch", { url }),
+      lines: url ? [t("main.permission.url", { url })] : [],
     }
   }
 
@@ -131,7 +130,11 @@ export function permissionPresentation(
   if (action === "artifact_publish") {
     return {
       icon: "↑",
-      title: `Publish "${text(metadata.title)}" to ${text(metadata.destination)} (${text(metadata.visibility)})`,
+      title: t("main.permission.publish", {
+        title: text(metadata.title),
+        destination: text(metadata.destination),
+        visibility: text(metadata.visibility),
+      }),
       lines: [],
     }
   }

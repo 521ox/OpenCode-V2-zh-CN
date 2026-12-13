@@ -1,6 +1,8 @@
 import type { ModelInfo } from "@opencode/client"
 import { For, Show } from "solid-js"
 import { useTheme } from "../context/theme"
+import { useI18n } from "../context/i18n"
+import type { Key, Translator } from "../i18n"
 import { modelPreferenceKey } from "../model-preference"
 
 export function prioritizeFavorites<T extends { value: { providerID: string; modelID: string } }>(
@@ -54,18 +56,20 @@ export function ModelDetail(props: {
   price?: boolean
   usage?: { readonly text: string; readonly danger?: boolean }
 }) {
+  const { t } = useI18n()
   const theme = useTheme().surface("dialog")
+  const free = () => isFreeModel(props.model)
   const price = () => {
-    if (isFreeModel(props.model)) return "Free"
+    if (free()) return t("main.model.free")
     const cost = props.model.cost[0]
     if (!cost) return ""
     return `$${dollars(cost.input)}/$${dollars(cost.output)}`
   }
   const facts = () =>
     [
-      props.model.capabilities.input.map(modality).join(", "),
+      props.model.capabilities.input.map((value) => modality(value, t)).join(", "),
       tokens(props.model.limit.context),
-      ...(props.model.variants.length > 0 ? ["Reasoning"] : []),
+      ...(props.model.variants.length > 0 ? [t("main.model.reasoning")] : []),
     ].filter(Boolean)
   const list = (items: string[]) => (
     <text fg={theme.text.muted} wrapMode="none" flexShrink={0}>
@@ -98,7 +102,9 @@ export function ModelDetail(props: {
           <text fg={usage().danger ? theme.text.feedback.error.base : theme.text.muted} wrapMode="none">
             {usage().text}
           </text>
-          {list([...(price() && price() !== "Free" ? [`${price()} per 1M`] : [price()]), ...facts()].filter(Boolean))}
+          {list(
+            [price() && !free() ? t("main.model.perMillion", { price: price() }) : price(), ...facts()].filter(Boolean),
+          )}
         </box>
       )}
     </Show>
@@ -109,8 +115,10 @@ function dollars(value: number) {
   return String(Number(value.toFixed(2)))
 }
 
-function modality(value: string) {
+function modality(value: string, t: Translator<Key>) {
   if (value === "pdf") return "PDF"
+  if (value === "text" || value === "image" || value === "audio" || value === "video")
+    return t(`main.model.modality.${value}`)
   return value.charAt(0).toUpperCase() + value.slice(1)
 }
 

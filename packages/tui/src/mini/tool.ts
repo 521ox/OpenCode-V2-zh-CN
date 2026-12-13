@@ -353,7 +353,7 @@ function count(n: number, locale?: string): string {
 
 function runGlob(p: ToolProps): ToolInline {
   const root = p.input.path ?? ""
-  const title = `Glob "${p.input.pattern ?? ""}"`
+  const title = translate(resolveLocale(p.frame.locale), "main.permission.glob", { pattern: p.input.pattern ?? "" })
   const suffix = root ? translate(resolveLocale(p.frame.locale), "miniCli.tool.in", { path: displayPath(p, root) }) : ""
   const matches = p.metadata.count
   const description =
@@ -367,7 +367,7 @@ function runGlob(p: ToolProps): ToolInline {
 
 function runGrep(p: ToolProps): ToolInline {
   const root = p.input.path ?? ""
-  const title = `Grep "${p.input.pattern ?? ""}"`
+  const title = translate(resolveLocale(p.frame.locale), "main.permission.grep", { pattern: p.input.pattern ?? "" })
   const suffix = root ? translate(resolveLocale(p.frame.locale), "miniCli.tool.in", { path: displayPath(p, root) }) : ""
   const matches = p.metadata.matches
   const description =
@@ -410,7 +410,9 @@ function runWebfetch(p: ToolProps): ToolInline {
   const url = p.input.url ?? ""
   return {
     icon: "%",
-    title: url ? `WebFetch ${url}` : "WebFetch",
+    title: url
+      ? translate(resolveLocale(p.frame.locale), "main.permission.fetch", { url })
+      : translate(resolveLocale(p.frame.locale), "miniCli.tool.fetch"),
   }
 }
 
@@ -471,7 +473,7 @@ function runPatch(p: ToolProps): ToolInline {
 function runTodo(p: ToolProps): ToolInline {
   return {
     icon: "#",
-    title: "Todos",
+    title: translate(resolveLocale(p.frame.locale), "session.todos"),
     mode: "block",
     body: parseTodos(p.frame.input.todos)
       .map((item) => `${todoMarker(item.status)} ${item.content}`)
@@ -566,7 +568,7 @@ function snapWrite(p: ToolProps): ToolSnapshot | undefined {
 
   return {
     kind: "code",
-    title: `# Wrote ${displayPath(p, file)}`,
+    title: `# ${translate(resolveLocale(p.frame.locale), "miniCli.tool.wrote", { path: displayPath(p, file) })}`,
     content,
     file,
   }
@@ -584,7 +586,7 @@ function snapEdit(p: ToolProps): ToolSnapshot | undefined {
     kind: "diff",
     items: [
       {
-        title: `# Edited ${displayPath(p, file)}`,
+        title: `# ${translate(resolveLocale(p.frame.locale), "miniCli.tool.edited", { path: displayPath(p, file) })}`,
         diff,
         file,
       },

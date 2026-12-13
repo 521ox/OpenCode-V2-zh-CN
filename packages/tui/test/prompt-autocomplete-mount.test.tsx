@@ -17,7 +17,7 @@ async function mount() {
   const setup = await createAppFixture({
     width: 100,
     height: 30,
-    config: { animations: false, tabs: { mode: "off" } },
+    config: { locale: "en", animations: false, tabs: { mode: "off" } },
     args: { sessionID: session.id },
     fetch: (url) => {
       if (url.pathname === "/api/session") return json({ data: [session], cursor: {} })
@@ -69,4 +69,33 @@ test("slash autocomplete lists a command once and shows the alias the search nam
 
   setup.mockInput.pressEnter()
   await setup.waitForFrame((frame) => frame.includes("Sessions"))
+})
+
+test("Main slash autocomplete localizes stock descriptions at 52 columns and preserves an override", async () => {
+  await using setup = await createAppFixture({
+    width: 52,
+    height: 20,
+    config: { locale: "zh", animations: false, tabs: { mode: "off" }, experimental: { "new-designs": true } },
+    fetch: (url) => {
+      if (url.pathname === "/api/command") {
+        return json({
+          location: { directory, project: { id: "proj_test", directory, canonical: directory } },
+          data: [
+            { name: "init", description: "guided AGENTS.md setup" },
+            { name: "review", description: "Project {{raw}}" },
+          ],
+        })
+      }
+    },
+  })
+  await setup.ready
+  await setup.waitForFrame((frame) => frame.includes("命令"))
+  await setup.mockInput.typeText("/init")
+  await setup.waitForFrame((frame) => frame.includes("/init") && frame.includes("引导配置 AGENTS.md"))
+  for (const _ of "init") setup.mockInput.pressBackspace()
+  await setup.mockInput.typeText("review")
+  await setup.waitForFrame((frame) => frame.includes("/review") && frame.includes("Project {{raw}}"))
+  for (const _ of "review") setup.mockInput.pressBackspace()
+  await setup.mockInput.typeText("usage")
+  await setup.waitForFrame((frame) => frame.includes("/usage") && frame.includes("查看用量与剩余额度"))
 })

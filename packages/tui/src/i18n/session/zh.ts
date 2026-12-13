@@ -1,4 +1,8 @@
 export default {
+  "session.todos": "待办事项",
+  "session.todos.updating": "正在更新待办事项…",
+  "session.todos.failed": "待办事项更新失败",
+  "session.todos.cleared": "已清空待办事项",
   "session.hint.output": "输出",
   "session.hint.submit": "提交",
   "session.tokenSummaryOne": "：{{count}} 个步骤 · 最近：新增 {{fresh}} · 缓存 {{cached}} · 合计 {{total}}",

@@ -370,8 +370,15 @@ function shellTerminal(
     shell.status === "exited" && shell.exit === 0
       ? undefined
       : shell.status === "exited"
-        ? translate(resolveLocale(locale), "miniCli.shellExited", { code: shell.exit ?? "unknown" })
-        : translate(resolveLocale(locale), "miniCli.shellStatus", { status: shell.status })
+        ? translate(resolveLocale(locale), "miniCli.shellExited", {
+            code: shell.exit ?? translate(resolveLocale(locale), "miniCli.shellExitUnknown"),
+          })
+        : translate(resolveLocale(locale), "miniCli.shellStatus", {
+            status:
+              shell.status === "timeout" || shell.status === "killed" || shell.status === "running"
+                ? translate(resolveLocale(locale), `miniCli.shellState.${shell.status}`)
+                : shell.status,
+          })
   if (!error) return [shellCommit(id, command, { text, phase: "progress", toolState: "completed" })]
   return [
     ...(text ? [shellCommit(id, command, { text, phase: "progress", toolState: "running" })] : []),
@@ -1473,7 +1480,9 @@ export async function createSessionTransport(input: StreamInput): Promise<Sessio
         return
       }
       if (event.type === "session.execution.interrupted") {
-        current.terminalError = new Error(t("miniCli.interrupted", { reason: event.data.reason }))
+        current.terminalError = new Error(
+          t("miniCli.interrupted", { reason: t(`miniCli.interruptedReason.${event.data.reason}`) }),
+        )
       }
     }
   }

@@ -13,7 +13,7 @@ import { LogProvider, type LogSink } from "./context/log"
 import { ExitProvider, useExit } from "./context/exit"
 import { EpilogueProvider } from "./context/epilogue"
 import { epilogue, type SessionEpilogue } from "./util/presentation"
-import { translate, resolveLocale } from "./i18n"
+import { translate, resolveLocale, type Key, type Translator } from "./i18n"
 import { Selection } from "./util/selection"
 import {
   CliRenderEvents,
@@ -500,11 +500,10 @@ export const run = Effect.fn("Tui.run")(function* (input: TuiInput) {
     }),
   )
   yield* Effect.sync(() => {
+    const t: Translator<Key> = (key, params) => translate(resolveLocale(config.locale), key, params)
     if (result.reason !== undefined)
-      process.stderr.write((cliErrorMessage(result.reason) ?? errorFormat(result.reason)) + "\n")
-    const text = epilogue({ session: result.session, updatedVersion: result.updatedVersion }, (key, params) =>
-      translate(resolveLocale(config.locale), key, params),
-    )
+      process.stderr.write((cliErrorMessage(result.reason, t) ?? errorFormat(result.reason)) + "\n")
+    const text = epilogue({ session: result.session, updatedVersion: result.updatedVersion }, t)
     if (text) process.stdout.write(text + "\n")
   })
 })
@@ -995,8 +994,8 @@ function App() {
       },
       {
         name: "usage.show",
-        title: "View usage",
-        category: "Agent",
+        title: t("main.slash.usage"),
+        category: t("main.group.agent"),
         slash: { name: "usage" },
         run: () => {
           dialog.replace(() => <DialogUsage />)

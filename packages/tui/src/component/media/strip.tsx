@@ -1,5 +1,8 @@
 import { createMemo, For, Show } from "solid-js"
 import { useTheme } from "../../context/theme"
+import { useI18n } from "../../context/i18n"
+import { translate, type Key, type Translator } from "../../i18n"
+import { stringWidth } from "../../util/string-width"
 import type { MediaItem } from "./model"
 import { createMediaClick, MediaTile } from "./tile"
 
@@ -22,13 +25,18 @@ export function keepMediaItems(previous: readonly MediaItem[], next: readonly Me
 }
 
 /** The widths of the tiles a strip shows in `width` cells: all that fit, beside "+N more" while some are hidden. */
-export function stripTiles(items: readonly MediaItem[], width: number, height: number) {
+export function stripTiles(
+  items: readonly MediaItem[],
+  width: number,
+  height: number,
+  t: Translator<Key> = (key, params) => translate("en", key, params),
+) {
   // Square images and 16:9 videos, with cells twice as tall as wide, each followed by a one-cell gap.
   const widths = items.map((item) => Math.round(height * (item.kind === "video" ? 32 / 9 : 2)))
   let used = -1
   const ends = widths.map((tile) => (used += tile + 1))
   if (used <= width) return widths
-  const reserve = `+${items.length} more`.length + 3
+  const reserve = stringWidth(t("feature.media.more", { count: items.length })) + 3
   const hidden = ends.findIndex((end) => end + reserve > width)
   // At least one shows; a lone tile that does not fit shrinks to the space beside the "+N more" tile.
   const count = Math.max(1, hidden)
@@ -43,11 +51,12 @@ export function MediaStrip(props: {
   height: number
   onOpen: (index: number) => void
 }) {
+  const { t } = useI18n()
   const theme = useTheme()
-  const tiles = createMemo(() => stripTiles(props.items, props.width, props.height))
+  const tiles = createMemo(() => stripTiles(props.items, props.width, props.height, t))
   const count = () => tiles().length
   const moreClick = createMediaClick(() => props.onOpen(count()))
-  const more = () => `+${props.items.length - count()} more`
+  const more = () => t("feature.media.more", { count: props.items.length - count() })
 
   return (
     <box flexDirection="row" flexShrink={0} gap={1}>
@@ -58,7 +67,7 @@ export function MediaStrip(props: {
       </For>
       <Show when={count() < props.items.length}>
         <box
-          width={more().length + 2}
+          width={stringWidth(more()) + 2}
           height={props.height}
           alignItems="center"
           justifyContent="center"

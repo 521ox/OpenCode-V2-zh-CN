@@ -5,6 +5,7 @@ import { ConfigProvider, resolve, type Info, type Interface } from "../src/confi
 import { I18nProvider, useI18n } from "../src/context/i18n"
 import { settings, settingID, settingTitle, settingCategory } from "../src/component/dialog-config"
 import { translate, type Translator, type Key } from "../src/i18n"
+import { commandDescription } from "../src/i18n/command"
 import en from "../src/i18n/main/en"
 import zh from "../src/i18n/main/zh"
 import { permissionAlwaysLines, permissionOptionLabel, permissionPresentation } from "../src/util/permission"
@@ -35,39 +36,50 @@ test("main settings labels react to config locale without changing stable settin
   }
   let context: ReturnType<typeof useI18n> | undefined
   const setting = settings.find((setting) => settingID(setting) === "theme.name")!
+  const scroll = settings.find((setting) => settingID(setting) === "session.submit_scroll")!
   const language = settings.find((setting) => settingID(setting) === "locale")!
   const tabs = settings.find((setting) => settingID(setting) === "tabs.mode")!
   const verbosity = settings.find((setting) => settingID(setting) === "session.verbosity")!
   function Consumer() {
     context = useI18n()
     return (
-      <text>
-        {settingCategory(setting, context.t)} / {settingTitle(setting, context.t)}
-        {" · "}
-        {settingCategory(tabs, context.t)} / {settingTitle(tabs, context.t)}
-        {" · "}
-        {settingCategory(verbosity, context.t)} / {settingTitle(verbosity, context.t)}
-      </text>
+      <box>
+        <text>
+          {settingCategory(setting, context.t)} / {settingTitle(setting, context.t)}
+          {" · "}
+          {settingCategory(tabs, context.t)} / {settingTitle(tabs, context.t)}
+          {" · "}
+          {settingCategory(verbosity, context.t)} / {settingTitle(verbosity, context.t)}
+        </text>
+        <text>
+          {settingTitle(scroll, context.t)} · {context.t(scroll.description)}
+        </text>
+      </box>
     )
   }
-  const app = await testRender(() => (
-    <ConfigProvider config={resolve(current, { terminalSuspend: true })} service={service}>
-      <I18nProvider>
-        <Consumer />
-      </I18nProvider>
-    </ConfigProvider>
-  ))
+  const app = await testRender(
+    () => (
+      <ConfigProvider config={resolve(current, { terminalSuspend: true })} service={service}>
+        <I18nProvider>
+          <Consumer />
+        </I18nProvider>
+      </ConfigProvider>
+    ),
+    { width: 80, height: 10 },
+  )
   try {
     await app.renderOnce()
     expect(app.captureCharFrame()).toContain("外观 / 主题")
     expect(app.captureCharFrame()).toContain("标签页 / 模式")
     expect(app.captureCharFrame()).toContain("会话 / 详细程度")
+    expect(app.captureCharFrame()).toContain("发送时滚动 · 发送提示词时是否跳至最新消息")
     if (!context) throw new Error("Missing locale fixture")
     await context.setLocale("en")
     await app.renderOnce()
     expect(app.captureCharFrame()).toContain("Appearance / Theme")
     expect(app.captureCharFrame()).toContain("Tabs / Mode")
     expect(app.captureCharFrame()).toContain("Session / Verbosity")
+    expect(app.captureCharFrame()).toContain("Scroll on send · Whether sending a prompt jumps to the latest message")
     expect(current).toEqual({ locale: "en", mouse: false })
     expect(settingID(setting)).toBe("theme.name")
     expect(language.values).toEqual(["zh", "en"])
@@ -77,6 +89,38 @@ test("main settings labels react to config locale without changing stable settin
   } finally {
     app.renderer.destroy()
   }
+})
+
+test("slash descriptions translate exact stock pairs in Chinese and keep English and custom values literal", () => {
+  const stock = [
+    [
+      "automation",
+      "create an automation, or list, update, pause, resume and delete this project's automations",
+      "管理当前项目的自动化任务",
+    ],
+    [
+      "goal",
+      "keep working until an objective is met [pause|resume|clear]",
+      "持续执行直至达成目标 [pause|resume|clear]",
+    ],
+    ["init", "guided AGENTS.md setup", "引导配置 AGENTS.md"],
+    [
+      "review",
+      "review changes [commit|branch|pr], defaults to uncommitted",
+      "审查代码变更 [commit|branch|pr]，默认审查未提交的更改",
+    ],
+  ] as const
+  const chinese: Translator<Key> = (key, params) => translate("zh", key, params)
+  const english: Translator<Key> = (key, params) => translate("en", key, params)
+  for (const [name, description, expected] of stock) {
+    expect(commandDescription({ name, description }, chinese)).toBe(expected)
+    expect(commandDescription({ name, description }, english)).toBe(description)
+  }
+  expect(commandDescription({ name: "review", description: "Project {{name}} review" }, chinese)).toBe(
+    "Project {{name}} review",
+  )
+  expect(commandDescription({ name: "mcp:init", description: stock[2][1] }, chinese)).toBe(stock[2][1])
+  expect(commandDescription({ name: "custom" }, chinese)).toBeUndefined()
 })
 
 test("main helper chrome localizes while dynamic values remain literal", () => {

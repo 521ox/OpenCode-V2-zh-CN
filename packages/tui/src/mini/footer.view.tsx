@@ -473,7 +473,7 @@ export function RunFooterView(props: RunFooterViewProps) {
       items.push({
         id: "subagents",
         key: subagentShortcut(),
-        label: `${activeTabs().length} sub`,
+        label: t("miniCli.subCompact", { count: activeTabs().length }),
         expanded: t(activeTabs().length === 1 ? "miniCli.subagent" : "miniCli.subagents", {
           count: activeTabs().length,
         }),
@@ -494,7 +494,10 @@ export function RunFooterView(props: RunFooterViewProps) {
       mono: props.mono,
       status: {
         text: statusText(),
-        expanded: footerDetails() && busy() && interruptLabel() ? `${interruptLabel()} interrupt` : undefined,
+        expanded:
+          footerDetails() && busy() && interruptLabel()
+            ? t("miniCli.interruptHint", { key: interruptLabel()! })
+            : undefined,
       },
       escape: shell() && !takeover() ? { key: "esc", label: t("miniCli.normal") } : undefined,
       work: contextHintCandidates(),
@@ -503,7 +506,10 @@ export function RunFooterView(props: RunFooterViewProps) {
       context:
         footerDetails() && contextUsage()
           ? {
-              compact: usage()?.percent === undefined ? contextUsage() : `${usage()!.percent}% ctx`,
+              compact:
+                usage()?.percent === undefined
+                  ? contextUsage()
+                  : t("miniCli.contextCompact", { percent: usage()!.percent! }),
               full: contextUsage(),
             }
           : undefined,
