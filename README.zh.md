@@ -4,7 +4,7 @@
 
 [English](README.md) · [功能](#功能) · [下载与校验](#下载) · [从源码构建](#从源码构建) · [贡献指南](CONTRIBUTING.md)
 
-**[下载 Windows、macOS 或 Linux 预编译包：v2.5.1-zhcn.1](https://github.com/521ox/OpenCode-V2-zh-CN/releases/tag/v2.5.1-zhcn.1)**（未签名预发布）。三个系统均提供 x64 和 ARM64 包，均由[本分支的 2.5.1 源码](https://github.com/521ox/OpenCode-V2-zh-CN/commit/e0dd42f2c0046b1e6dc864fe6bbf68189ba69f46)构建。
+**[下载 Windows、macOS 或 Linux 预编译包：v2.5.1-zhcn.2](https://github.com/521ox/OpenCode-V2-zh-CN/releases/tag/v2.5.1-zhcn.2)**（未签名预发布）。三个系统均提供 x64 和 ARM64 包，均由[本分支的 2.5.1 源码](https://github.com/521ox/OpenCode-V2-zh-CN/commit/8f2b232f4d60124dcdf8e1a1c2faea8e8c1322f6)构建。
 
 ## 功能
 
