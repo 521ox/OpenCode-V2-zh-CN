@@ -91,7 +91,7 @@ import { PermissionPrompt } from "./permission"
 import { FormPrompt } from "./form"
 import { DialogExportOptions } from "../../ui/dialog-export-options"
 import { DialogExportResult } from "../../ui/dialog-export-result"
-import { useConfig, useNewDesigns, useSessionFindExperiment } from "../../config"
+import { useConfig, useNewDesigns, useSessionFindExperiment, type Config } from "../../config"
 import { useRichMedia } from "../../config/flag"
 import { useMedia } from "../../context/media"
 import { serverFileExists } from "../../component/media/file"
@@ -177,7 +177,7 @@ export function Session(props: {
   width?: number
 }) {
   const epilogue = useEpilogue()
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
   const clipboard = useClipboard()
   const paths = useTuiPaths()
   const writeExport = async (file: string, content: string) => {
@@ -844,7 +844,7 @@ export function Session(props: {
           if (!claimed || !canOpen()) return
           dialog.replace(() => (
             <DialogGoUpsell
-              reset={freeLimitReset(event.data.error.retryAfterMs, event.created)}
+              reset={freeLimitReset(event.data.error.retryAfterMs, event.created, locale())}
               canContinue={hasRecalledPrompt}
               onDontShowAgain={() => {
                 updateGoUpsellMemory((draft) => {
@@ -1269,7 +1269,7 @@ export function Session(props: {
     {
       title: t("session.rename"),
       id: "session.rename",
-      group: "Session",
+      group: t("session.group"),
       slash: { name: "rename", arguments: true as const },
       run: (input?: string) => {
         if (input === undefined) return DialogSessionRename.show(dialog, route.sessionID, session()?.title)
@@ -1284,7 +1284,7 @@ export function Session(props: {
     {
       title: t("session.jumpMessage"),
       id: "session.timeline",
-      group: "Session",
+      group: t("session.group"),
       slash: { name: "timeline" },
       run: () => {
         dialog.replace(() => <DialogTimeline sessionID={route.sessionID} onMove={jumpToMessage} />)
@@ -1293,7 +1293,7 @@ export function Session(props: {
     {
       title: t("session.find"),
       id: "session.find",
-      group: "Session",
+      group: t("session.group"),
       enabled: findEnabled() && !!prompt(),
       slash: { name: "find" },
       run: () => {
@@ -1307,7 +1307,7 @@ export function Session(props: {
     {
       title: t("session.fork"),
       id: "session.fork",
-      group: "Session",
+      group: t("session.group"),
       slash: { name: "fork" },
       run: () => {
         dialog.replace(() => (
@@ -1324,7 +1324,7 @@ export function Session(props: {
     {
       title: t("session.compact"),
       id: "session.compact",
-      group: "Session",
+      group: t("session.group"),
       slash: {
         name: "compact",
       },
@@ -1348,7 +1348,7 @@ export function Session(props: {
     {
       title: t("session.undo"),
       id: "session.undo",
-      group: "Session",
+      group: t("session.group"),
       slash: { name: "undo" },
       run: () => {
         const message = messagesBeforeRevert().findLast(
@@ -1375,7 +1375,7 @@ export function Session(props: {
     {
       title: t("session.redo"),
       id: "session.redo",
-      group: "Session",
+      group: t("session.group"),
       enabled: !!session()?.revert?.messageID,
       slash: { name: "redo" },
       run: () => {
@@ -1397,7 +1397,7 @@ export function Session(props: {
         return t("session.expandThinking")
       })(),
       id: "session.toggle.thinking",
-      group: "Session",
+      group: t("session.group"),
       palette: undefined,
       run: () => {
         void configState
@@ -1411,7 +1411,7 @@ export function Session(props: {
     {
       title: t("session.toggleScrollbar"),
       id: "session.toggle.scrollbar",
-      group: "Session",
+      group: t("session.group"),
       palette: undefined,
       run: () => {
         void configState
@@ -1425,7 +1425,7 @@ export function Session(props: {
     {
       title: groupExploration() ? t("session.ungroupTools") : t("session.groupTools"),
       id: "session.toggle.exploration_grouping",
-      group: "Session",
+      group: t("session.group"),
       palette: undefined,
       run: () => {
         void configState
@@ -1439,7 +1439,7 @@ export function Session(props: {
     {
       title: t("session.verbosity", { level: t(`session.verbosity.${verbosity()}`) }),
       id: "session.verbosity.cycle",
-      group: "Session",
+      group: t("session.group"),
       run: () => {
         const levels = ["low", "medium", "high"] as const
         const next = levels[(levels.indexOf(verbosity()) + 1) % levels.length]
@@ -1454,7 +1454,7 @@ export function Session(props: {
     {
       title: t("session.lastUserMessage"),
       id: "session.messages_last_user",
-      group: "Session",
+      group: t("session.group"),
       palette: undefined,
       run: () => {
         const messages = data.session.message.list(route.sessionID)
@@ -1474,35 +1474,35 @@ export function Session(props: {
     {
       title: t("session.nextMessage"),
       id: "session.message.next",
-      group: "Session",
+      group: t("session.group"),
       palette: undefined,
       run: () => scrollToMessage("next", dialog),
     },
     {
       title: t("session.previousMessage"),
       id: "session.message.previous",
-      group: "Session",
+      group: t("session.group"),
       palette: undefined,
       run: () => scrollToMessage("prev", dialog),
     },
     {
       title: t("session.nextUserMessage"),
       id: "session.message.user.next",
-      group: "Session",
+      group: t("session.group"),
       palette: undefined,
       run: () => scrollToMessage("next", dialog, true),
     },
     {
       title: t("session.previousUserMessage"),
       id: "session.message.user.previous",
-      group: "Session",
+      group: t("session.group"),
       palette: undefined,
       run: () => scrollToMessage("prev", dialog, true),
     },
     {
       title: t("session.copyLastMessage"),
       id: "messages.copy",
-      group: "Session",
+      group: t("session.group"),
       slash: {
         name: "copy",
       },
@@ -1547,7 +1547,7 @@ export function Session(props: {
     {
       title: t("session.copyID"),
       id: "session.copy.id",
-      group: "Session",
+      group: t("session.group"),
       run: () => {
         clipboard
           .write(route.sessionID)
@@ -1559,7 +1559,7 @@ export function Session(props: {
     {
       title: t("session.copyTranscript"),
       id: "session.copy",
-      group: "Session",
+      group: t("session.group"),
       run: async () => {
         try {
           const sessionData = session()
@@ -1577,7 +1577,7 @@ export function Session(props: {
     {
       title: t("session.exportTranscript"),
       id: "session.export",
-      group: "Session",
+      group: t("session.group"),
       slash: {
         name: "export",
       },
@@ -1621,7 +1621,7 @@ export function Session(props: {
     {
       title: t("session.backgroundTools"),
       id: "session.background",
-      group: "Session",
+      group: t("session.group"),
       palette: undefined,
       run: () => {
         void client.api.session.background({ sessionID: route.sessionID })
@@ -1631,7 +1631,7 @@ export function Session(props: {
     {
       title: t("session.toggleSubagents"),
       id: "session.child.first",
-      group: "Session",
+      group: t("session.group"),
       run: (tab?: string) => {
         if (tab === "shell" || tab === "subagents" || tab === "scripts") setComposer({ open: true, tab })
         else if (composer.open || session()?.parentID) setComposer("open", false)
@@ -1642,7 +1642,7 @@ export function Session(props: {
     {
       title: t("session.viewMedia"),
       id: "session.media.view",
-      group: t("main.group.session"),
+      group: t("session.group"),
       enabled: gallery().length > 0,
       run: () => {
         dialog.clear()
@@ -1653,14 +1653,14 @@ export function Session(props: {
     {
       title: t("session.viewQueue"),
       id: "session.queued_prompts",
-      group: "Prompt",
+      group: t("session.promptGroup"),
       enabled: queuedPrompts().length > 0,
       run: openQueuedPrompts,
     },
     {
       title: t("session.parent"),
       id: "session.parent",
-      group: "Session",
+      group: t("session.group"),
       palette: undefined,
       enabled: !!session()?.parentID,
       run: () => {
@@ -1683,7 +1683,6 @@ export function Session(props: {
           bind: false,
           palette: true as const,
           ...command,
-          group: command.group === "Prompt" ? t("session.promptGroup") : t("session.group"),
         }) satisfies KeymapCommand,
     ),
   )
@@ -2919,28 +2918,38 @@ function QueuedPromptDock(props: { prompts: { id: string; text: string }[]; onOp
   )
 }
 
-function freeLimitReset(delay: number | undefined, base: number) {
+function freeLimitReset(delay: number | undefined, base: number, locale: Config.Resolved["locale"]) {
   if (delay === undefined || !Number.isFinite(delay) || delay < 0 || delay > 7 * 86_400_000 || !Number.isFinite(base))
     return
   const at = base + delay
-  if (Number.isNaN(new Date(at).getTime())) return
+  const date = new Date(at)
+  if (Number.isNaN(date.getTime())) return
   const now = Date.now()
-  return new Date(at).toDateString() === new Date(now).toDateString() && at - now < 86_400_000
-    ? Locale.time(at)
-    : Locale.datetime(at)
+  const sameDay = date.toDateString() === new Date(now).toDateString() && at - now < 86_400_000
+  if (locale === "en") return sameDay ? Locale.time(at) : Locale.datetime(at)
+  const time = date.toLocaleTimeString("zh-CN", { timeStyle: "short" })
+  return sameDay ? time : `${date.toLocaleDateString("zh-CN")} ${time}`
 }
 
 function FreeLimitNotice(props: { message: Pick<SessionMessageAssistant, "error" | "time"> }) {
+  const { t, locale } = useI18n()
   const theme = useTheme()
   const reset = createMemo(() =>
-    freeLimitReset(props.message.error?.retryAfterMs, props.message.time.completed ?? props.message.time.created),
+    freeLimitReset(
+      props.message.error?.retryAfterMs,
+      props.message.time.completed ?? props.message.time.created,
+      locale(),
+    ),
   )
   return (
     <box paddingLeft={3} flexDirection="column">
-      <text fg={theme.text.muted}>You've used today's free messages.{reset() ? ` They reset at ${reset()}.` : ""}</text>
       <text fg={theme.text.muted}>
-        Upgrade to OpenCode Go → <span style={{ fg: theme.text.base }}>/connect</span> · Switch model →{" "}
-        <span style={{ fg: theme.text.base }}>/models</span>
+        {t("main.usage.freeUsed")}
+        {reset() ? t("main.usage.freeReset", { time: reset()! }) : ""}
+      </text>
+      <text fg={theme.text.muted}>
+        {t("main.usage.go.upgradeHint")} → <span style={{ fg: theme.text.base }}>/connect</span> ·{" "}
+        {t("main.usage.switchModel")} → <span style={{ fg: theme.text.base }}>/models</span>
       </text>
     </box>
   )
@@ -3665,7 +3674,7 @@ function Glob(props: ToolProps) {
       complete={stringValue(props.input.pattern)}
       part={props.part}
     >
-      Glob "{stringValue(props.input.pattern)}"{" "}
+      {t("main.permission.glob", { pattern: stringValue(props.input.pattern) ?? "" })}{" "}
       <Show when={stringValue(props.input.path)}>
         {t("session.inPath", { path: pathFormatter.format(stringValue(props.input.path)) })}{" "}
       </Show>
@@ -3729,7 +3738,7 @@ function Grep(props: ToolProps) {
       complete={stringValue(props.input.pattern)}
       part={props.part}
     >
-      Grep "{stringValue(props.input.pattern)}"{" "}
+      {t("main.permission.grep", { pattern: stringValue(props.input.pattern) ?? "" })}{" "}
       <Show when={stringValue(props.input.path)}>
         {t("session.inPath", { path: pathFormatter.format(stringValue(props.input.path)) })}{" "}
       </Show>
@@ -3748,7 +3757,7 @@ function WebFetch(props: ToolProps) {
   const { t } = useI18n()
   return (
     <InlineTool icon="%" pending={t("session.fetchingWeb")} complete={stringValue(props.input.url)} part={props.part}>
-      WebFetch {stringValue(props.input.url)}
+      {t("main.permission.fetch", { url: stringValue(props.input.url) ?? "" })}
     </InlineTool>
   )
 }
@@ -4088,12 +4097,13 @@ function ApplyPatch(props: ToolProps) {
 }
 
 function TodoWrite(props: ToolProps) {
+  const { t } = useI18n()
   const theme = useTheme()
   const todos = createMemo(() => parseTodos(props.input.todos))
   return (
     <Switch>
       <Match when={props.part.state.status === "completed" && todos().length > 0}>
-        <BlockTool title="# Todos" part={props.part}>
+        <BlockTool title={`# ${t("session.todos")}`} part={props.part}>
           <box>
             <For each={todos()}>{(todo) => <TodoItem theme={theme} todo={todo} />}</For>
           </box>
@@ -4102,11 +4112,11 @@ function TodoWrite(props: ToolProps) {
       <Match when={true}>
         <InlineTool
           icon="⚙"
-          pending="Updating todos…"
+          pending={t("session.todos.updating")}
           complete={props.part.state.status === "completed" || props.part.state.status === "error"}
           part={props.part}
         >
-          {props.part.state.status === "error" ? "Todo update failed" : "Cleared todos"}
+          {t(props.part.state.status === "error" ? "session.todos.failed" : "session.todos.cleared")}
         </InlineTool>
       </Match>
     </Switch>

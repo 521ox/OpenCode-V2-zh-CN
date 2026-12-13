@@ -1,6 +1,7 @@
 import type { ProgramStatus, ProgramStatusKind } from "@opentui/core"
 import { createHash } from "node:crypto"
 import { createEffect, onCleanup } from "solid-js"
+import { translate, type Locale } from "../i18n"
 
 export type PendingSession = { id: string; title?: string } & (
   | { state: "blocked"; kind: ProgramStatusKind; message?: string }
@@ -17,6 +18,7 @@ const decoder = new TextDecoder()
 export function createProgramStatus(input: {
   renderer: { setProgramStatus(status: ProgramStatus): boolean }
   sessions: () => PendingSession[]
+  locale: () => Locale
 }) {
   const sent = new Map<string, string>()
 
@@ -30,7 +32,7 @@ export function createProgramStatus(input: {
   }
 
   createEffect(() => {
-    const reports = programStatusReports(input.sessions())
+    const reports = programStatusReports(input.sessions(), input.locale())
     Array.from(sent.keys())
       .filter((key) => key !== ROOT && !reports.has(key))
       .forEach((key) => send(key, { state: "clear", id: key }))
@@ -42,9 +44,9 @@ export function createProgramStatus(input: {
   onCleanup(() => send(ROOT, { state: "clear" }))
 }
 
-export function programStatusReports(sessions: PendingSession[]) {
+export function programStatusReports(sessions: PendingSession[], locale: Locale) {
   return new Map<string, ProgramStatus>([
-    [ROOT, root(sessions)],
+    [ROOT, root(sessions, locale)],
     ...sessions.map((session): [string, ProgramStatus] => {
       const id = recordID(session.id)
       return [id, record(session, id)]
@@ -52,7 +54,7 @@ export function programStatusReports(sessions: PendingSession[]) {
   ])
 }
 
-function root(sessions: PendingSession[]): ProgramStatus {
+function root(sessions: PendingSession[], locale: Locale): ProgramStatus {
   const blocked = sessions.filter((session) => session.state === "blocked")
   const working = sessions.filter((session) => session.state === "working")
   if (blocked.length === 1) return record(blocked[0])
@@ -61,10 +63,15 @@ function root(sessions: PendingSession[]): ProgramStatus {
       state: "blocked",
       kind: blocked.every((session) => session.kind === blocked[0].kind) ? blocked[0].kind : undefined,
       app: APP,
-      message: `${blocked.length} sessions need input`,
+      message: translate(locale, "feature.programStatus.blocked", { count: blocked.length }),
     }
   if (working.length === 1) return record(working[0])
-  if (working.length > 1) return { state: "working", app: APP, message: `${working.length} sessions working` }
+  if (working.length > 1)
+    return {
+      state: "working",
+      app: APP,
+      message: translate(locale, "feature.programStatus.working", { count: working.length }),
+    }
   return { state: "idle", app: APP }
 }
 

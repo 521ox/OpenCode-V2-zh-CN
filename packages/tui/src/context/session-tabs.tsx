@@ -15,6 +15,7 @@ import { useTuiPaths } from "./runtime"
 import { newSessionLocation } from "../config/new-session-location"
 import { createSessionRetention } from "@opencode/client/solid"
 import { createProgramStatus, type PendingSession } from "./program-status"
+import { translate } from "../i18n"
 import { anchorKey, type AnchorTarget } from "../routes/session/anchors"
 import {
   closeSessionTab,
@@ -188,6 +189,7 @@ export const { use: useSessionTabs, provider: SessionTabsProvider } = createSimp
 
     createProgramStatus({
       renderer,
+      locale: () => config.locale,
       sessions: () => {
         const viewed = route.data.type === "session" && route.data.sessionID !== "dummy" ? current() : undefined
         const tabs = enabled() ? state().tabs.map((tab) => tab.sessionID) : []
@@ -200,7 +202,12 @@ export const { use: useSessionTabs, provider: SessionTabsProvider } = createSimp
                 title: title(sessionID),
                 state: "blocked",
                 kind: session.attention,
-                message: session.attention === "permission" ? "Permission needs input" : "Input needs response",
+                message: translate(
+                  config.locale,
+                  session.attention === "permission"
+                    ? "feature.notifications.permission"
+                    : "feature.notifications.response",
+                ),
               },
             ]
           if (session.busy) return [{ id: sessionID, title: title(sessionID), state: "working" }]

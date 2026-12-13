@@ -17,7 +17,7 @@ async function mount() {
   const setup = await createAppFixture({
     width: 100,
     height: 30,
-    config: { animations: false, tabs: { mode: "off" } },
+    config: { locale: "en", animations: false, tabs: { mode: "off" } },
     args: { sessionID: session.id },
     fetch: (url) => {
       if (url.pathname === "/api/session") return json({ data: [session], cursor: {} })
@@ -69,4 +69,41 @@ test("slash autocomplete lists a command once and shows the alias the search nam
 
   setup.mockInput.pressEnter()
   await setup.waitForFrame((frame) => frame.includes("Sessions"))
+})
+
+test("Main slash autocomplete searches both descriptions and renders the automation label at 48 columns", async () => {
+  await using setup = await createAppFixture({
+    width: 48,
+    height: 20,
+    config: { locale: "zh", animations: false, tabs: { mode: "off" }, experimental: { "new-designs": true } },
+    fetch: (url) => {
+      if (url.pathname === "/api/command") {
+        return json({
+          location: { directory, project: { id: "proj_test", directory, canonical: directory } },
+          data: [
+            {
+              name: "automation",
+              description: "create an automation, or list, update, pause, resume and delete this project's automations",
+            },
+            { name: "init", description: "guided AGENTS.md setup" },
+            { name: "review", description: "Project {{raw}}" },
+          ],
+        })
+      }
+    },
+  })
+  await setup.ready
+  await setup.waitForFrame((frame) => frame.includes("命令"))
+  await setup.mockInput.typeText("/")
+  for (const [query, name, label] of [
+    ["自动化任务", "/automation", "管理项目自动化任务"],
+    ["automations", "/automation", "管理项目自动化任务"],
+    ["init", "/init", "引导配置 AGENTS.md"],
+    ["review", "/review", "Project {{raw}}"],
+    ["usage", "/usage", "查看用量与剩余额度"],
+  ]) {
+    await setup.mockInput.typeText(query)
+    await setup.waitForFrame((frame) => frame.includes(`/${query}`) && frame.includes(name) && frame.includes(label))
+    for (const _ of query) setup.mockInput.pressBackspace()
+  }
 })

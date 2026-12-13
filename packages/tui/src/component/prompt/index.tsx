@@ -661,7 +661,7 @@ export function Prompt(props: PromptProps) {
               data.location.default().directory ||
               paths.cwd,
           }).catch((error) => {
-            toast.show({ title: "Failed to open editor", message: errorMessage(error), variant: "error" })
+            toast.show({ title: t("main.prompt.openEditorFailed"), message: errorMessage(error), variant: "error" })
           })
           if (!content) return
           const normalized = normalizePromptContent(content)
@@ -1496,14 +1496,19 @@ export function Prompt(props: PromptProps) {
       : undefined
     if (kept?.unreadable.length)
       toast.show({
-        message: `Could not read ${kept.unreadable.join(", ")} again, so the prompt was sent without ${kept.unreadable.length === 1 ? "it" : "them"}`,
+        message: t(
+          kept.unreadable.length === 1 ? "main.prompt.attachmentUnreadable" : "main.prompt.attachmentsUnreadable",
+          {
+            files: kept.unreadable.join(", "),
+          },
+        ),
         variant: "warning",
       })
     if (currentMode === "shell") {
       move.startSubmit()
       const send = () => client.api.session.shell({ sessionID: target, command: inputText })
       void (newSession ? newSession.gate.then(send) : send()).catch((error) =>
-        newSession ? newSession.recover(error) : fail("Failed to run shell command", error),
+        newSession ? newSession.recover(error) : fail(t("main.prompt.shellFailed"), error),
       )
       setStore("mode", "normal")
     } else if (slashHead && isCommand) {
@@ -1642,7 +1647,7 @@ export function Prompt(props: PromptProps) {
     if (changed()) return
     if (oversized)
       toast.show({
-        message: `${path.basename(oversized)} is over the attachment size limit, so its path was pasted as text`,
+        message: t("main.prompt.attachmentOversized", { file: path.basename(oversized) }),
         variant: "warning",
       })
     if (attachments) {
@@ -1776,7 +1781,7 @@ export function Prompt(props: PromptProps) {
     const model = limits
       .models()
       .find((item) => item.providerID === selected?.providerID && item.id === selected?.modelID)
-    return model ? limitLabel(limits.usage(model), model) : undefined
+    return model ? limitLabel(limits.usage(model), model, t) : undefined
   })
   const highlight = createMemo(() => {
     if (muted()) return theme.border.base
@@ -1785,7 +1790,7 @@ export function Prompt(props: PromptProps) {
       return newDesigns() ? (theme.categorical[1] ?? theme.categorical[0])[400] : theme.text.action.primary.selected
     return promptDisplay().agentColor ?? theme.border.base
   })
-  const agentLabel = createMemo(() => (store.mode === "shell" ? "Shell" : promptDisplay().agentLabel))
+  const agentLabel = createMemo(() => (store.mode === "shell" ? t("miniCli.shell") : promptDisplay().agentLabel))
   const animateMetadata = !revealedPromptMetadata.has(local)
   const metadataAnimationsEnabled = () => animationsEnabled() && animateMetadata
   const agentMetaAlpha = createFadeIn(() => !!agentLabel(), metadataAnimationsEnabled)

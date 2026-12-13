@@ -7,6 +7,7 @@ import type { JSX } from "solid-js"
 import type { MediaItem } from "../../src/component/media/model"
 import { ConfigProvider, useConfig, type Info } from "../../src/config"
 import { Keymap } from "../../src/context/keymap"
+import { I18nProvider } from "../../src/context/i18n"
 import { MediaHost, MediaProvider, useMedia } from "../../src/context/media"
 import { ThemeProvider } from "../../src/context/theme"
 import { DialogProvider, useDialog } from "../../src/ui/dialog"
@@ -66,7 +67,7 @@ const probe = () => ({
  */
 export async function renderMedia(view: () => JSX.Element, richMedia = false, clock?: Clock) {
   const temporary = await tmpdir()
-  const info: Info = { experimental: { rich_media: richMedia } }
+  const info: Info = { locale: "en", experimental: { rich_media: richMedia } }
   const service = {
     get: async () => info,
     update: async (update: (draft: Info) => void) => {
@@ -88,20 +89,22 @@ export async function renderMedia(view: () => JSX.Element, richMedia = false, cl
     () => (
       <TestTuiContexts directory={temporary.path} paths={{ state: temporary.path }} clipboard={clipboard}>
         <ConfigProvider config={createTuiResolvedConfig(info)} service={service}>
-          <ThemeProvider mode="dark" source={emptyThemeSource}>
-            <Keymap.Provider>
-              <ToastProvider>
-                <DialogProvider>
-                  <MediaProvider directory={path.join(temporary.path, "media")}>
-                    <Probe />
-                    {view()}
-                    <MediaHost />
-                    <Toast />
-                  </MediaProvider>
-                </DialogProvider>
-              </ToastProvider>
-            </Keymap.Provider>
-          </ThemeProvider>
+          <I18nProvider>
+            <ThemeProvider mode="dark" source={emptyThemeSource}>
+              <Keymap.Provider>
+                <ToastProvider>
+                  <DialogProvider>
+                    <MediaProvider directory={path.join(temporary.path, "media")}>
+                      <Probe />
+                      {view()}
+                      <MediaHost />
+                      <Toast />
+                    </MediaProvider>
+                  </DialogProvider>
+                </ToastProvider>
+              </Keymap.Provider>
+            </ThemeProvider>
+          </I18nProvider>
         </ConfigProvider>
       </TestTuiContexts>
     ),

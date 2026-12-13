@@ -797,10 +797,7 @@ export function RunSettingsBody(props: {
           still={props.mono ? "*" : undefined}
         />
       ),
-      footer:
-        saving() === "work_spinner"
-          ? t("miniCli.saving")
-          : props.settings().work_spinner.replace("block-", "").replaceAll("-", " "),
+      footer: saving() === "work_spinner" ? t("miniCli.saving") : t(`miniCli.spinner.${props.settings().work_spinner}`),
       footerTone: saving() === "work_spinner" ? "running" : "selection",
       keywords: `work spinner animation ${props.settings().work_spinner}`,
       key: "work_spinner",

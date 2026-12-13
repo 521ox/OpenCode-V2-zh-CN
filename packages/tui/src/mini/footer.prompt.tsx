@@ -69,6 +69,7 @@ import type {
 } from "./types"
 import { EmptyBorder } from "../ui/border"
 import { resolveLocale, translate, type Key, type Params } from "../i18n"
+import { commandDescription } from "../i18n/command"
 
 const AUTOCOMPLETE_ROWS = FOOTER_MENU_ROWS
 
@@ -106,6 +107,7 @@ type Auto = RunFooterMenuItem & {
 type SlashOption = RunFooterMenuItem & {
   kind: "slash"
   name: string
+  searchDescription?: string
   action?: "editor" | "settings"
 }
 
@@ -314,7 +316,7 @@ export function RunPromptBody(props: {
             </For>
             <Show when={props.images().length > 3}>
               <text fg={props.theme().muted} wrapMode="none" truncate>
-                +{props.images().length - 3} more
+                {translate(resolveLocale(props.locale), "feature.media.more", { count: props.images().length - 3 })}
               </text>
             </Show>
           </box>
@@ -565,7 +567,8 @@ export function createPromptState(input: PromptInput): PromptState {
               kind: "slash",
               name: item.name,
               display: `/${item.name}${item.source === "mcp" ? ":mcp" : ""}`,
-              description: item.description,
+              description: item.source === "mcp" ? item.description : commandDescription(item, t),
+              searchDescription: item.description,
             }) satisfies SlashOption,
         ),
       ...builtins,
@@ -588,7 +591,13 @@ export function createPromptState(input: PromptInput): PromptState {
 
     return fuzzysort
       .go(next, mixed, {
-        keys: [(item) => (item.kind === "mention" ? item.value : item.name).trimEnd(), "display", "description"],
+        keys: [
+          (item) => (item.kind === "mention" ? item.value : item.name).trimEnd(),
+          "display",
+          "description",
+          (item) =>
+            item.kind === "slash" && item.searchDescription !== item.description ? (item.searchDescription ?? "") : "",
+        ],
       })
       .map((item) => item.obj)
   })
@@ -1192,7 +1201,7 @@ export function createPromptState(input: PromptInput): PromptState {
     commands: [
       {
         id: "prompt.paste",
-        title: "Paste",
+        title: t("miniCli.prompt.paste"),
         group: t("miniCli.group.prompt"),
         run: () => paste(),
       },

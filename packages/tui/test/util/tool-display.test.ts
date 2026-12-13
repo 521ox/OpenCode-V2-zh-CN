@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test"
+import { translate, type Key, type Translator } from "../../src/i18n"
 import {
   canonicalToolName,
   finiteNumber,
@@ -20,16 +21,17 @@ test("normalizes shared tool primitives", () => {
 })
 
 describe("webSearchProviderLabel", () => {
+  const t: Translator<Key> = (key, params) => translate("en", key, params)
   test("labels known providers", () => {
-    expect(webSearchProviderLabel("parallel")).toBe("Web Search via Parallel")
-    expect(webSearchProviderLabel("exa")).toBe("Web Search via Exa")
-    expect(webSearchProviderLabel("firecrawl")).toBe("Web Search via Firecrawl")
-    expect(webSearchProviderLabel("tavily")).toBe("Web Search via Tavily")
-    expect(webSearchProviderLabel("opencode")).toBe("Web Search via OpenCode")
+    expect(webSearchProviderLabel("parallel", t)).toBe("Web Search via Parallel")
+    expect(webSearchProviderLabel("exa", t)).toBe("Web Search via Exa")
+    expect(webSearchProviderLabel("firecrawl", t)).toBe("Web Search via Firecrawl")
+    expect(webSearchProviderLabel("tavily", t)).toBe("Web Search via Tavily")
+    expect(webSearchProviderLabel("opencode", t)).toBe("Web Search via OpenCode")
   })
 
   test("labels providers dynamically", () => {
-    expect(webSearchProviderLabel("other")).toBe("Web Search via Other")
+    expect(webSearchProviderLabel("other", t)).toBe("Web Search via Other")
   })
 
   for (const [name, provider] of [
@@ -41,7 +43,7 @@ describe("webSearchProviderLabel", () => {
     ["an empty string", ""],
   ] as const) {
     test(`uses the generic label for ${name}`, () => {
-      expect(webSearchProviderLabel(provider)).toBe("Web Search")
+      expect(webSearchProviderLabel(provider, t)).toBe("Web Search")
     })
   }
 })

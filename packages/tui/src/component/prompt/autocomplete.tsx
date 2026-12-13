@@ -57,6 +57,7 @@ export type AutocompleteOption = {
   aliases?: string[]
   disabled?: boolean
   description?: string
+  searchDescription?: string
   isDirectory?: boolean
   onSelect?: () => void
   path?: string
@@ -75,6 +76,7 @@ type AutocompleteResults = {
 }
 
 import { useI18n } from "../../context/i18n"
+import { commandDescription } from "../../i18n/command"
 
 export function Autocomplete(props: {
   value: string
@@ -503,7 +505,8 @@ export function Autocomplete(props: {
       commandNames.add(serverCommand.name)
       results.push({
         display: "/" + serverCommand.name,
-        description: serverCommand.description,
+        description: commandDescription(serverCommand, t),
+        searchDescription: serverCommand.description,
         queueable: true,
         onSelect: () => insertSlash(serverCommand.name),
       })
@@ -574,7 +577,13 @@ export function Autocomplete(props: {
         keys: [
           (obj) => stripFileLineRange((obj.value ?? obj.display).trimEnd()),
           // Match description for slash commands only; for "@" it surfaced unrelated items.
-          ...(store.visible === "command" ? ["description" as const] : []),
+          ...(store.visible === "command"
+            ? [
+                "description",
+                (option: AutocompleteOption) =>
+                  option.searchDescription === option.description ? "" : (option.searchDescription ?? ""),
+              ]
+            : []),
           (obj) => obj.aliases?.join(" ") ?? "",
         ],
         threshold: store.visible === "reference" ? 0.5 : 0,

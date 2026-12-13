@@ -116,7 +116,7 @@ function DialogConnectedModels(props: {
   )
   const billsBalance = (model: ModelInfo) => model.providerID === "opencode" && balance().has(model.id)
   const withBalance = (text: string | undefined, model: ModelInfo) =>
-    billsBalance(model) ? (text ? `${text} · uses balance` : "Pay as you go · uses balance") : text
+    billsBalance(model) ? t("main.model.usesBalance", { label: text || t("main.model.payAsYouGo") }) : text
 
   const showExtra = createMemo(() => connected() && !props.integrationID)
 
@@ -284,7 +284,7 @@ function DialogConnectedModels(props: {
       emptyView={
         discovering() ? (
           <box paddingLeft={DIALOG_LIST_INSET} paddingRight={DIALOG_LIST_INSET}>
-            <Spinner>Loading models…</Spinner>
+            <Spinner>{t("main.model.loading")}</Spinner>
           </box>
         ) : undefined
       }

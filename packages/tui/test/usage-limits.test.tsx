@@ -60,7 +60,7 @@ test("shows what the workspace's limits leave and why a refused turn stopped", a
     height: 36,
     state: state.path,
     args: { sessionID: session.id },
-    config: { animations: false, tabs: { mode: "off" }, experimental: { "new-designs": true } },
+    config: { locale: "en", animations: false, tabs: { mode: "off" }, experimental: { "new-designs": true } },
     fetch: (url) => {
       if (url.pathname === "/api/session") return json({ data: [session], cursor: {} })
       if (url.pathname === `/api/session/${session.id}`) return json({ data: session })
@@ -179,7 +179,7 @@ test("a Go-active refusal points at the model picker", async () => {
     height: 30,
     state: state.path,
     args: { sessionID: session.id },
-    config: { animations: false, tabs: { mode: "off" }, experimental: { "new-designs": true } },
+    config: { locale: "en", animations: false, tabs: { mode: "off" }, experimental: { "new-designs": true } },
     fetch: (url) => {
       if (url.pathname === "/api/session") return json({ data: [session], cursor: {} })
       if (url.pathname === `/api/session/${session.id}`) return json({ data: session })
@@ -244,20 +244,20 @@ test("/usage lists the Go allowance above the Console limits once the workspace 
     tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
     time: { created: 1, updated: 1 },
   }
-  const resetsAt = Date.parse("2026-11-01T00:00:00Z")
+  const resetsAt = new Date(2026, 10, 1).getTime()
   const go = {
     rolling: { percent: 100, limited: true, resetsAt },
     weekly: { percent: 61.6, limited: false, resetsAt },
     monthly: { percent: 30, limited: false, resetsAt },
   }
-  const open = async (withGo: boolean) => {
+  const open = async (withGo: boolean, locale: "en" | "zh" = "en") => {
     await using state = await tmpdir()
     await using setup = await createAppFixture({
-      width: 110,
+      width: locale === "zh" ? 72 : 110,
       height: 30,
       state: state.path,
       args: { sessionID: session.id },
-      config: { animations: false, tabs: { mode: "off" }, experimental: { "new-designs": true } },
+      config: { locale, animations: false, tabs: { mode: "off" }, experimental: { "new-designs": true } },
       fetch: (url) => {
         if (url.pathname === "/api/session") return json({ data: [session], cursor: {} })
         if (url.pathname === `/api/session/${session.id}`) return json({ data: session })
@@ -290,7 +290,7 @@ test("/usage lists the Go allowance above the Console limits once the workspace 
     await setup.waitForFrame((frame) => frame.includes("Refactor the parser"))
     await setup.mockInput.typeText("/usage")
     setup.mockInput.pressEnter()
-    await setup.waitForFrame((frame) => frame.includes("Workspace: Acme"))
+    await setup.waitForFrame((frame) => frame.includes(locale === "zh" ? "工作区：Acme" : "Workspace: Acme"))
     return setup.captureCharFrame()
   }
 
@@ -306,4 +306,10 @@ test("/usage lists the Go allowance above the Console limits once the workspace 
   const off = await open(false)
   expect(off).not.toContain("5-hour")
   expect(off).toContain("No limits apply to your models")
+
+  const chinese = await open(true, "zh")
+  expect(chinese).toContain("OpenCode Go")
+  expect(chinese).toMatch(/5 小时.*11月1日.*重置.*已用 100%/)
+  expect(chinese).toMatch(/每周.*已用 62%/)
+  expect(chinese).toMatch(/每月.*已用 30%/)
 })

@@ -81,7 +81,7 @@ export function DialogExperiments() {
     if (!experiment) return
     if (experiment.flag && flagState(experiment.flag, config.data.experimental, app.channel).source === "env")
       return toast.show({
-        message: `OPENCODE_FLAGS sets ${experiment.title}, so this setting cannot change it`,
+        message: t("main.experiments.envLocked", { title: t(experiment.title) }),
         variant: "warning",
       })
     const next = !enabled(experiment)

@@ -3,6 +3,7 @@ import { useRenderer } from "@opentui/solid"
 import { useTerminalDimensions } from "../../util/terminal-dimensions"
 import { batch, createEffect, createSignal, Match, on, Show, Switch } from "solid-js"
 import { Keymap } from "../../context/keymap"
+import { useI18n } from "../../context/i18n"
 import { MEDIA_PIP_Z_INDEX, useMedia, type MediaPipRequest } from "../../context/media"
 import { useTheme } from "../../context/theme"
 import { mediaName } from "./model"
@@ -12,6 +13,7 @@ import { createMediaClick } from "./tile"
 
 /** The floating mini player, shown while `useMedia().pip()` is set. It never takes keyboard focus. */
 export function MediaPip(props: { pip: MediaPipRequest }) {
+  const { t } = useI18n()
   const media = useMedia()
   const renderer = useRenderer()
   const dimensions = useTerminalDimensions()
@@ -79,13 +81,19 @@ export function MediaPip(props: { pip: MediaPipRequest }) {
   )
 
   const commands = [
-    { id: "media.pip.toggle", title: "Picture-in-picture: play or pause", run: transport.toggle },
-    { id: "media.pip.expand", title: "Picture-in-picture: open in viewer", run: expand },
-    { id: "media.pip.close", title: "Picture-in-picture: close", run: media.closePip },
-  ]
+    { id: "media.pip.toggle", run: transport.toggle },
+    { id: "media.pip.expand", run: expand },
+    { id: "media.pip.close", run: media.closePip },
+  ] as const
   Keymap.createLayer(() => ({
     mode: "global",
-    commands: commands.map((command) => ({ ...command, group: "Media", palette: true, bind: false })),
+    commands: commands.map((command) => ({
+      ...command,
+      title: t(`feature.${command.id}`),
+      group: t("feature.media.group"),
+      palette: true,
+      bind: false,
+    })),
   }))
   Keymap.createLayer(() => ({ bindings: commands.map((command) => command.id) }))
 
@@ -142,7 +150,7 @@ export function MediaPip(props: { pip: MediaPipRequest }) {
         <Switch>
           <Match when={failed() || file().failed}>
             <box width="100%" height="100%" alignItems="center" justifyContent="center">
-              <text fg={theme.text.feedback.error.base}>Can't play this video</text>
+              <text fg={theme.text.feedback.error.base}>{t("feature.media.videoFailed")}</text>
             </box>
           </Match>
           <Match when={file().path}>

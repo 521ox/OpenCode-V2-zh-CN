@@ -1,10 +1,11 @@
 import { isRecord } from "./record"
+import type { Key, Translator } from "../i18n"
 
 type ConfigIssue = { message: string; path: string[] }
 
-export function cliErrorMessage(input: unknown): string | undefined {
+export function cliErrorMessage(input: unknown, t: Translator<Key>): string | undefined {
   if (input instanceof Error && isRecord(input.cause) && "body" in input.cause) {
-    const formatted = cliErrorMessage(input.cause.body)
+    const formatted = cliErrorMessage(input.cause.body, t)
     if (formatted) return formatted
   }
 
@@ -22,26 +23,29 @@ export function cliErrorMessage(input: unknown): string | undefined {
       ? model.suggestions.filter((item): item is string => typeof item === "string")
       : []
     return [
-      `Model not found: ${field(model, "providerID")}/${field(model, "modelID")}`,
-      ...(suggestions.length ? ["Did you mean: " + suggestions.join(", ")] : []),
-      "Try: `opencode models` to list available models",
-      "Or check your config (opencode.json) provider/model names",
+      t("main.error.modelNotFound", { model: `${field(model, "providerID")}/${field(model, "modelID")}` }),
+      ...(suggestions.length ? [t("main.error.modelSuggestions", { names: suggestions.join(", ") })] : []),
+      t("main.error.modelListHint"),
+      t("main.error.modelConfigHint"),
     ].join("\n")
   }
 
   const provider = configData(input, "ProviderInitError")
-  if (provider)
-    return `Failed to initialize provider "${field(provider, "providerID")}". Check credentials and configuration.`
+  if (provider) return t("main.error.providerInit", { provider: String(field(provider, "providerID")) })
 
   const json = configData(input, "ConfigJsonError")
   if (json) {
     const message = field(json, "message")
-    return `Config file at ${field(json, "path")} is not valid JSON(C)` + (message ? `: ${message}` : "")
+    return t("main.error.configJson", { path: String(field(json, "path")) }) + (message ? `: ${message}` : "")
   }
 
   const directory = configData(input, "ConfigDirectoryTypoError")
   if (directory) {
-    return `Directory "${field(directory, "dir")}" in ${field(directory, "path")} is not valid. Rename the directory to "${field(directory, "suggestion")}" or remove it. This is a common typo.`
+    return t("main.error.configDirectory", {
+      dir: String(field(directory, "dir")),
+      path: String(field(directory, "path")),
+      suggestion: String(field(directory, "suggestion")),
+    })
   }
 
   const frontmatter = configData(input, "ConfigFrontmatterError")
@@ -62,7 +66,8 @@ export function cliErrorMessage(input: unknown): string | undefined {
         })
       : []
     return [
-      `Configuration is invalid${path && path !== "config" ? ` at ${path}` : ""}` + (message ? `: ${message}` : ""),
+      (path && path !== "config" ? t("main.error.configInvalidAt", { path }) : t("main.error.configInvalid")) +
+        (message ? `: ${message}` : ""),
       ...issues.map((issue) => "↳ " + issue.message + " " + issue.path.join(".")),
     ].join("\n")
   }

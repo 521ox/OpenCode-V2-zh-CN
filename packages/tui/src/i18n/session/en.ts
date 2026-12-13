@@ -1,4 +1,8 @@
 export default {
+  "session.todos": "Todos",
+  "session.todos.updating": "Updating todos…",
+  "session.todos.failed": "Todo update failed",
+  "session.todos.cleared": "Cleared todos",
   "session.hint.output": "output",
   "session.hint.submit": "submit",
   "session.tokenSummaryOne": ": {{count}} step · latest: {{fresh}} new · {{cached}} cached · {{total}} total",
