@@ -5,6 +5,7 @@ import { SessionEvent } from "@opencode/schema/session-event"
 import { Clock, Context as EffectContext, Deferred, Duration, Effect, Schema, Stream } from "effect"
 import { Bus } from "../../bus.js"
 import { Flag } from "../../flag.js"
+import { waitOffered } from "../wait-guidance.js"
 import { Job } from "../../job.js"
 import type { JobList } from "../../job/list.js"
 import { Session } from "../../session.js"
@@ -29,7 +30,7 @@ export const OnHolding = EffectContext.Reference<Effect.Effect<void>>("@opencode
 })
 
 const description =
-  "Pause until a background job you started finishes. Call it only when you have no other work. It returns as soon as a job finishes, with that job's result, when a message from the user arrives, or right away if nothing is running. After about 4.5 minutes it returns with the jobs still running and how long each has run; call it again to keep waiting. A result returned here isn't sent again as a <background-result>."
+  "Pause until a background job you started finishes. Call it only when you have no other work. It returns as soon as a job finishes, with that job's result, when a user message or automation arrives, or right away if nothing is running. After about 4.5 minutes it returns with the jobs still running and how long each has run; call it again to keep waiting. A result returned here isn't sent again as a <background-result>."
 
 export const Input = Schema.Struct({})
 
@@ -53,18 +54,42 @@ const jobLabel = (item: JobList.Item): string => {
   return `video: ${item.path}`
 }
 
-const isUserInboxItem = (item: Pick<SessionInbox.Info, "type">) => item.type === "user"
+type Steer = "user_message" | "automation"
+type WakeReason = "job" | Steer | "timeout"
+
+function interrupt(items: readonly SessionInbox.Item[]): Steer | undefined {
+  for (const item of items) {
+    if (item.delivery !== "steer") continue
+    if (item.type === "user") return "user_message"
+    if (item.type === "synthetic" && item.payload.metadata?.source === "automation") return "automation"
+  }
+}
 
 const extractBackgroundBody = (text: string): string => {
   const match = /^<background-result\b[^>]*>\n?([\s\S]*?)\n?<\/background-result>$/u.exec(text.trim())
   return match ? (match[1] ?? "") : text
 }
 
-const capInlineOutput = Effect.fnUntraced(function* (toolOutput: ToolOutput.Interface, text: string) {
+const shellOutputLength = (kind: unknown, meta?: Record<string, unknown>) =>
+  kind === "shell" && typeof meta?.outputLength === "number" ? meta.outputLength : undefined
+
+const capInlineOutput = Effect.fnUntraced(function* (
+  toolOutput: ToolOutput.Interface,
+  text: string,
+  outputLength?: number,
+) {
   const lines = text.split("\n")
   if (lines.length <= INLINE_MAX_LINES && text.length <= INLINE_MAX_CHARS) return text
-  const byLines = lines.slice(0, INLINE_MAX_LINES).join("\n")
-  const preview = byLines.length <= INLINE_MAX_CHARS ? byLines : byLines.slice(0, INLINE_MAX_CHARS)
+  // Keep the shell's whole notice after the marker. If the notice itself is
+  // oversized (a daemon error can span many paragraphs), cap the body as usual.
+  const tail = outputLength !== undefined && text.startsWith("\n\n", outputLength) ? text.slice(outputLength) : ""
+  const extra = tail.split("\n").length - 1
+  const keep = tail.length <= INLINE_MAX_CHARS && extra < INLINE_MAX_LINES
+  const notice = keep ? tail : ""
+  const preview = lines
+    .slice(0, INLINE_MAX_LINES - (keep ? extra : 0))
+    .join("\n")
+    .slice(0, INLINE_MAX_CHARS - notice.length)
   const existingPath = /full output saved to ([^\s\]\)]+)/i.exec(text)?.[1]
   const savedPath =
     existingPath ??
@@ -74,7 +99,7 @@ const capInlineOutput = Effect.fnUntraced(function* (toolOutput: ToolOutput.Inte
   const suffix = savedPath
     ? `\n\n[output truncated to preview; full output saved to ${savedPath}]`
     : "\n\n[output truncated to preview]"
-  return `${preview}${suffix}`
+  return `${preview}${suffix}${notice}`
 })
 
 const formatRunningList = (running: ReadonlyArray<JobList.Item>, now: number): string | undefined => {
@@ -90,6 +115,7 @@ type FinishedEntry = {
   readonly status: string
   readonly durationMs?: number
   readonly body?: string
+  readonly outputLength?: number
 }
 
 export const Plugin = {
@@ -103,7 +129,7 @@ export const Plugin = {
 
     yield* ctx.tool
       .transform((editor) => {
-        if (!flags.current().full_codemode.enabled) return
+        if (!waitOffered(flags)) return
         editor.add({
           name,
           description,
@@ -116,15 +142,22 @@ export const Plugin = {
                 const sessionID = context.sessionID
                 const capMs = yield* MaxWaitMs
 
-                // Subscribe before reading the inbox so a user message cannot arrive in the gap.
-                const userArrived = yield* Deferred.make<void>()
-                yield* bus.subscribe(SessionEvent.InboxEnqueued).pipe(
-                  Stream.runForEach((event) => {
-                    if (event.data.sessionID === sessionID && isUserInboxItem(event.data.item)) {
-                      return Deferred.succeed(userArrived, undefined).pipe(Effect.asVoid)
-                    }
-                    return Effect.void
-                  }),
+                // Subscribe before reading the inbox so a steer cannot arrive in the gap.
+                const arrived = yield* Deferred.make<Steer>()
+                const readInbox = sessions.inbox(sessionID).pipe(Effect.orElseSucceed(() => [] as SessionInbox.Info[]))
+                yield* bus.subscribe([SessionEvent.InboxEnqueued, SessionEvent.InboxDeliveryChanged]).pipe(
+                  Stream.runForEach(
+                    Effect.fnUntraced(function* (event) {
+                      if (event.data.sessionID !== sessionID) return
+                      // Delivery changes carry no payload, so check the promoted inbox items.
+                      if (event.type === SessionEvent.InboxDeliveryChanged.type && event.data.delivery !== "steer")
+                        return
+                      const reason = interrupt(
+                        event.type === SessionEvent.InboxEnqueued.type ? [event.data.item] : yield* readInbox,
+                      )
+                      if (reason) yield* Deferred.succeed(arrived, reason)
+                    }),
+                  ),
                   Effect.forkScoped({ startImmediately: true }),
                 )
 
@@ -132,7 +165,7 @@ export const Plugin = {
                   Effect.map((all) => all.filter((item) => item.sessionID === sessionID)),
                 )
                 const respond = (
-                  wokeBy: "job" | "user_message" | "timeout",
+                  wokeBy: WakeReason,
                   finished: ReadonlyArray<FinishedEntry> = [],
                   unclaimed: ReadonlyArray<FinishedEntry> = [],
                 ) =>
@@ -151,12 +184,11 @@ export const Plugin = {
                       }),
                     }
                   })
-                const inboxItems = yield* sessions
-                  .inbox(sessionID)
-                  .pipe(Effect.orElseSucceed(() => [] as SessionInbox.Info[]))
+                const inboxItems = yield* readInbox
 
-                // A user message already queued: wake immediately without consuming background results.
-                if (inboxItems.some(isUserInboxItem)) return yield* respond("user_message")
+                // Queued prompts stay parked until idle, so waking for one would interrupt every subsequent wait.
+                const reason = interrupt(inboxItems)
+                if (reason) return yield* respond(reason)
 
                 // Ordinary job results can be returned inline. A child report belongs to the parent inbox,
                 // which has the complete body and child-session envelope after the outbox is acknowledged.
@@ -184,6 +216,7 @@ export const Plugin = {
                       id: jobID,
                       status,
                       body: extractBackgroundBody(item.payload.text),
+                      outputLength: shellOutputLength(meta?.source, meta),
                     })
                   }
                 }
@@ -196,7 +229,7 @@ export const Plugin = {
                 if (runningIds.length === 0) return { output: "No background jobs are currently running." }
 
                 const onHolding = yield* OnHolding
-                let wokeBy: "job" | "user_message" | "timeout" = "job"
+                let wokeBy: WakeReason = "job"
                 const waitUntil = Effect.gen(function* () {
                   // The hold is registered by the time this runs inside `collect`, before any job can deliver.
                   yield* onHolding
@@ -207,7 +240,7 @@ export const Plugin = {
                   wokeBy = yield* Effect.raceFirst(
                     Effect.raceAll(runningIds.map((id) => jobs.wait({ id }))).pipe(Effect.as("job" as const)),
                     Effect.raceFirst(
-                      Deferred.await(userArrived).pipe(Effect.as("user_message" as const)),
+                      Deferred.await(arrived),
                       Effect.sleep(Duration.millis(capMs)).pipe(Effect.as("timeout" as const)),
                     ),
                   )
@@ -220,6 +253,7 @@ export const Plugin = {
                     durationMs:
                       info.completed_at !== undefined ? Math.max(0, info.completed_at - info.started_at) : undefined,
                     body: info.output ?? info.error ?? "",
+                    outputLength: shellOutputLength(info.type, info.metadata),
                   })
                 }
 
@@ -246,7 +280,7 @@ export const Plugin = {
 
 const render = Effect.fnUntraced(function* (input: {
   readonly toolOutput: ToolOutput.Interface
-  readonly wokeBy: "job" | "user_message" | "timeout"
+  readonly wokeBy: WakeReason
   readonly timeoutMs: number
   readonly finished: ReadonlyArray<FinishedEntry>
   readonly unclaimed: ReadonlyArray<FinishedEntry>
@@ -257,13 +291,17 @@ const render = Effect.fnUntraced(function* (input: {
 
   if (input.wokeBy === "user_message") {
     sections.push("Wait ended early because a user message arrived.")
+  } else if (input.wokeBy === "automation") {
+    sections.push("Wait ended early because an automation arrived.")
   } else if (input.wokeBy === "timeout" && input.finished.length === 0 && input.unclaimed.length === 0) {
     sections.push(`Wait timed out after ${formatElapsed(input.timeoutMs)} with no jobs finished.`)
   }
 
   for (const entry of input.finished) {
     const duration = entry.durationMs !== undefined ? `, took ${formatElapsed(entry.durationMs)}` : ""
-    const body = entry.body?.trim() ? yield* capInlineOutput(input.toolOutput, entry.body) : "(no output)"
+    const body = entry.body?.trim()
+      ? yield* capInlineOutput(input.toolOutput, entry.body, entry.outputLength)
+      : "(no output)"
     sections.push(`Job ${entry.id} (${entry.status}${duration}):\n${body}`)
   }
 

@@ -1,4 +1,11 @@
 export default {
+  "feature.programStatus.error": "{{count}} sessions failed",
+  "feature.programStatus.done": "{{count}} sessions done",
+  "feature.context.subagents": "{{cost}} subagents",
+  "feature.prompt.imageOne": "{{count}} image",
+  "feature.prompt.images": "{{count}} images",
+  "feature.prompt.videoOne": "{{count}} video",
+  "feature.prompt.videos": "{{count}} videos",
   "feature.sidebar.limit": "Limit",
   "feature.sidebar.todo": "Todo",
   "feature.sidebar.todoRemaining": " ({{count}} remaining)",

@@ -1,6 +1,13 @@
 import type en from "./en"
 
 export default {
+  "feature.programStatus.error": "{{count}} 个会话失败",
+  "feature.programStatus.done": "{{count}} 个会话已完成",
+  "feature.context.subagents": "子代理 {{cost}}",
+  "feature.prompt.imageOne": "{{count}} 张图片",
+  "feature.prompt.images": "{{count}} 张图片",
+  "feature.prompt.videoOne": "{{count}} 个视频",
+  "feature.prompt.videos": "{{count}} 个视频",
   "feature.sidebar.limit": "额度",
   "feature.sidebar.todo": "待办",
   "feature.sidebar.todoRemaining": "（剩余 {{count}} 项）",

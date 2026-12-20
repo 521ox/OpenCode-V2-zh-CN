@@ -48,12 +48,18 @@ Windows x64 example using **Bun 1.4.4**, **Node 24** and Git with symlink suppor
 ```powershell
 git clone -c core.symlinks=true --branch v2-custom-lite https://github.com/521ox/OpenCode-V2-zh-CN.git
 cd OpenCode-V2-zh-CN
-$env:ELECTRON_SKIP_BINARY_DOWNLOAD = "1"
 $env:HUSKY = "0"
 bun install --linker hoisted --frozen-lockfile
-cd packages/cli
-$env:OPENCODE_VERSION = "2.3.0-custom-local.1"
+$env:OPENCODE_VERSION = "2.6.6-custom-local.1"
 $env:OPENCODE_CHANNEL = "latest"
+cd packages/desktop
+rustup toolchain install
+rustup target add wasm32-unknown-unknown
+$bindgen = (Select-String -Path Cargo.lock -Pattern '^name = "wasm-bindgen"$' -Context 0,1).Context.PostContext[0].Split('"')[1]
+cargo install wasm-bindgen-cli --version $bindgen --locked
+pwsh scripts/web.ps1 -NoServe
+if ($LASTEXITCODE) { throw "Rune Web build failed" }
+cd ../cli
 $env:OPENCODE_TARGET = "windows-x64"
 bun script/build.ts --skip-install
 ```

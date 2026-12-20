@@ -44,6 +44,16 @@ export const experiments: Experiment[] = [
     description: "session.find.description",
   },
   {
+    id: "compaction_fold",
+    title: "main.experiment.fold",
+    description: "main.experiment.foldDetail",
+  },
+  {
+    id: "terminal-results",
+    title: "main.experiment.results",
+    description: "main.experiment.resultsDetail",
+  },
+  {
     id: "rich_media",
     title: "main.experiments.richMedia",
     description: "main.experiments.richMediaDescription",

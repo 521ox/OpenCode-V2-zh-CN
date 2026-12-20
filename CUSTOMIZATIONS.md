@@ -1,5 +1,16 @@
 # Minimal Custom V2 Distribution
 
+## December 21 synchronization — candidate
+
+The 2.6.6 Bun CLI embeds Rune Web. Terminal locale settings apply to the TUI
+and Mini, including status messages, mixed media jobs and folded compactions.
+The optional terminal result badges and compaction folding retain their upstream
+switches. The server owns automation notices and the Session doorbell. When
+`subagent_join` is enabled, upstream decides when a held child settles; the
+immediate parent receives the full report when due. With `wait` enabled, a
+queued child report stays in the inbox while ordinary results can return inline.
+See [build and verification notes](UPSTREAM_SYNC.md#december-21-synchronization--candidate-verification).
+
 ## December 9 synchronization — candidate
 
 OpenCode 2.4.6 follows the official model picker after the removal of the experimental

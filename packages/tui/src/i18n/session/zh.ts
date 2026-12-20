@@ -1,4 +1,10 @@
 export default {
+  "session.imageJob": "图片",
+  "session.videoJob": "视频",
+  "session.jobs": "任务",
+  "session.noMatchesYet": "暂无匹配项…",
+  "session.toggleCompaction": "切换压缩摘要",
+  "session.hit": "命中率",
   "session.todos": "待办事项",
   "session.todos.updating": "正在更新待办事项…",
   "session.todos.failed": "待办事项更新失败",

@@ -255,17 +255,24 @@ describe("compiled service smoke contract", () => {
       fetch(request) {
         const pathname = new URL(request.url).pathname
         requests.push({ path: pathname, authorization: request.headers.get("authorization") })
+        const headers = { etag: '"test"', "cache-control": "no-cache" }
+        if (request.headers.get("if-none-match") === headers.etag) return new Response(null, { status: 304 })
+        if (pathname === "/app_bg.wasm")
+          return new Response(new Uint8Array([0, 97, 115, 109]), { headers: { "content-type": "application/wasm" } })
         if (pathname === "/" || fallback)
-          return new Response('<html><script type="module" src="/_assets/app.js"></script></html>', {
-            headers: { "content-type": "text/html" },
+          return new Response('<html><script type="module" src="/boot.js"></script></html>', {
+            headers: { ...headers, "content-type": "text/html" },
           })
-        return new Response('console.log("embedded")', { headers: { "content-type": "text/javascript" } })
+        return new Response('console.log("embedded")', { headers: { ...headers, "content-type": "text/javascript" } })
       },
     })
     await verifyWebUi(listener.url.toString())
     expect(requests).toEqual([
       { path: "/", authorization: null },
-      { path: "/_assets/app.js", authorization: null },
+      { path: "/boot.js", authorization: null },
+      { path: "/boot.js", authorization: null },
+      { path: "/app.js", authorization: null },
+      { path: "/app_bg.wasm", authorization: null },
     ])
     fallback = true
     await expect(verifyWebUi(listener.url.toString())).rejects.toThrow("Missing embedded WebUI module")

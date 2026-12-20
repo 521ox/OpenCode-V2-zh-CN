@@ -2,6 +2,7 @@ import { RGBA, TextAttributes, type Renderable } from "@opentui/core"
 import { useTerminalDimensions } from "../util/terminal-dimensions"
 import type { FormAnswer, IntegrationOauthConnectOutput, IntegrationOAuthMethod } from "@opencode/client"
 import * as Open from "@opencode/util/open"
+import { firstAllowedGoModel } from "@opencode/util/go-models"
 import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js"
 import { useConfig, useNewDesigns } from "../config"
 import { useClient } from "../context/client"
@@ -38,7 +39,6 @@ export function waitForGoUpsellConnect() {
 }
 
 export function DialogGoUpsell(props: {
-  reset?: string
   canContinue?: () => boolean
   onSubscribe: () => void
   onDontShowAgain: () => void
@@ -162,7 +162,6 @@ export function DialogGoUpsell(props: {
             <scrollbox maxHeight={bodyMaxHeight()} flexShrink={1}>
               <text fg={theme.text.muted} bg={textBg()} wrapMode="word">
                 {t("main.usage.freeUsed")}
-                {props.reset ? t("main.usage.freeResetShort", { time: props.reset }) : ""}
               </text>
               <text fg={theme.text.muted} bg={textBg()} wrapMode="word">
                 {t("main.usage.go.upsellPitch")}
@@ -174,7 +173,6 @@ export function DialogGoUpsell(props: {
           <box>
             <text fg={theme.text.muted} bg={textBg()} wrapMode="word">
               {t("main.usage.freeUsed")}
-              {props.reset ? t("main.usage.freeResetShort", { time: props.reset }) : ""}
             </text>
             <text fg={theme.text.muted} bg={textBg()} wrapMode="word">
               {t("main.usage.go.upsellPitch")}
@@ -241,9 +239,11 @@ function DialogGoUpsellConnect(props: { canContinue?: () => boolean; onSubscribe
       dialog.clear()
       return
     }
-    const goModel = (data.location.model.list(location) ?? []).find(
-      (item) => item.providerID === "opencode-go" && item.status !== "deprecated",
-    )
+    const goModel = firstAllowedGoModel(data.location.model.list(location) ?? [], (item) => ({
+      providerID: item.providerID,
+      modelID: item.id,
+      status: item.status,
+    }))
     if (goModel) {
       local.model.set({ providerID: goModel.providerID, modelID: goModel.id }, { recent: true })
       dialog.clear()

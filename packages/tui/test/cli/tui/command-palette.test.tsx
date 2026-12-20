@@ -139,24 +139,26 @@ test("navigates to a session looked up by its ID", async () => {
   const app = await testRender(
     () => (
       <TestTuiContexts>
-        <ConfigProvider config={createTuiResolvedConfig()}>
-          <Keymap.Provider>
-            <ThemeProvider mode="dark" source={emptyThemeSource}>
-              <ToastProvider>
-                <RouteProvider>
-                  <ClientProvider api={createApi(calls.fetch)}>
-                    <DataProvider directory={process.cwd()}>
-                      <LocationProvider>
-                        <DialogProvider>
-                          <Fixture />
-                        </DialogProvider>
-                      </LocationProvider>
-                    </DataProvider>
-                  </ClientProvider>
-                </RouteProvider>
-              </ToastProvider>
-            </ThemeProvider>
-          </Keymap.Provider>
+        <ConfigProvider config={createTuiResolvedConfig({ locale: "en" })}>
+          <I18nProvider>
+            <Keymap.Provider>
+              <ThemeProvider mode="dark" source={emptyThemeSource}>
+                <ToastProvider>
+                  <RouteProvider>
+                    <ClientProvider api={createApi(calls.fetch)}>
+                      <DataProvider directory={process.cwd()}>
+                        <LocationProvider>
+                          <DialogProvider>
+                            <Fixture />
+                          </DialogProvider>
+                        </LocationProvider>
+                      </DataProvider>
+                    </ClientProvider>
+                  </RouteProvider>
+                </ToastProvider>
+              </ThemeProvider>
+            </Keymap.Provider>
+          </I18nProvider>
         </ConfigProvider>
       </TestTuiContexts>
     ),
@@ -219,24 +221,26 @@ test("navigates to a locally known session by its ID without refetching", async 
   const app = await testRender(
     () => (
       <TestTuiContexts>
-        <ConfigProvider config={createTuiResolvedConfig()}>
-          <Keymap.Provider>
-            <ThemeProvider mode="dark" source={emptyThemeSource}>
-              <ToastProvider>
-                <RouteProvider>
-                  <ClientProvider api={createApi(calls.fetch)}>
-                    <DataProvider directory={process.cwd()}>
-                      <LocationProvider>
-                        <DialogProvider>
-                          <Fixture />
-                        </DialogProvider>
-                      </LocationProvider>
-                    </DataProvider>
-                  </ClientProvider>
-                </RouteProvider>
-              </ToastProvider>
-            </ThemeProvider>
-          </Keymap.Provider>
+        <ConfigProvider config={createTuiResolvedConfig({ locale: "en" })}>
+          <I18nProvider>
+            <Keymap.Provider>
+              <ThemeProvider mode="dark" source={emptyThemeSource}>
+                <ToastProvider>
+                  <RouteProvider>
+                    <ClientProvider api={createApi(calls.fetch)}>
+                      <DataProvider directory={process.cwd()}>
+                        <LocationProvider>
+                          <DialogProvider>
+                            <Fixture />
+                          </DialogProvider>
+                        </LocationProvider>
+                      </DataProvider>
+                    </ClientProvider>
+                  </RouteProvider>
+                </ToastProvider>
+              </ThemeProvider>
+            </Keymap.Provider>
+          </I18nProvider>
         </ConfigProvider>
       </TestTuiContexts>
     ),

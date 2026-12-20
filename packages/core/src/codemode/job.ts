@@ -14,6 +14,7 @@ import type { Session } from "../session.js"
 import { SessionMessage } from "../session/message.js"
 import type { SessionSchema } from "../session/schema.js"
 import type { Tool } from "../tool.js"
+import { waitOffered } from "../tool/wait-guidance.js"
 import { ToolOutput } from "../tool-output.js"
 
 export function notice(job: Pick<Job.Info, "id" | "status" | "output" | "error">) {
@@ -323,9 +324,12 @@ export const make = Effect.fnUntraced(function* (
           scope,
           repl,
         })
-        const text = options?.background
-          ? `Script ${id} started in the background. Do other work meanwhile, or call \`wait\` when you have nothing else to do; don't poll or run it again.`
-          : `Script ${id} is still running after ${waited(options?.timeout)} and moved to the background. Do other work meanwhile, or call \`wait\` to block until it finishes and get its result; don't poll, sleep, or run it again.`
+        const status = options?.background
+          ? `Script ${id} started in the background.`
+          : `Script ${id} is still running after ${waited(options?.timeout)} and moved to the background.`
+        const text = waitOffered(flags)
+          ? `${status} Do other work meanwhile, or call \`wait\` when you have nothing else to do; don't poll, sleep, or run it again.`
+          : `${status} You'll be notified when it finishes. Don't poll, sleep, or run it again.`
         return {
           content: [{ type: "text" as const, text }],
           output: { output: text, toolCalls: [], files: [] },

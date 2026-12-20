@@ -5,7 +5,7 @@ import { translate, type Locale } from "../i18n"
 
 export type PendingSession = { id: string; title?: string } & (
   | { state: "blocked"; kind: ProgramStatusKind; message?: string }
-  | { state: "working" }
+  | { state: "working" | "done" | "error" }
 )
 
 const APP = "opencode"
@@ -13,8 +13,7 @@ const ROOT = ""
 const encoder = new TextEncoder()
 const decoder = new TextDecoder()
 
-// Mirrors pending session state into OSC 7501 records: one root summary plus one child record per
-// pending session. Terminals drop working and blocked records when the process exits.
+// One root summary plus a record for each session working, waiting for input or awaiting review.
 export function createProgramStatus(input: {
   renderer: { setProgramStatus(status: ProgramStatus): boolean }
   sessions: () => PendingSession[]
@@ -56,7 +55,6 @@ export function programStatusReports(sessions: PendingSession[], locale: Locale)
 
 function root(sessions: PendingSession[], locale: Locale): ProgramStatus {
   const blocked = sessions.filter((session) => session.state === "blocked")
-  const working = sessions.filter((session) => session.state === "working")
   if (blocked.length === 1) return record(blocked[0])
   if (blocked.length > 1)
     return {
@@ -65,19 +63,23 @@ function root(sessions: PendingSession[], locale: Locale): ProgramStatus {
       app: APP,
       message: translate(locale, "feature.programStatus.blocked", { count: blocked.length }),
     }
-  if (working.length === 1) return record(working[0])
-  if (working.length > 1)
-    return {
-      state: "working",
-      app: APP,
-      message: translate(locale, "feature.programStatus.working", { count: working.length }),
+  for (const state of ["working", "error", "done"] as const) {
+    const matches = sessions.filter((session) => session.state === state)
+    if (matches.length === 1) return record(matches[0])
+    if (matches.length > 1) {
+      return {
+        state,
+        app: APP,
+        message: translate(locale, `feature.programStatus.${state}`, { count: matches.length }),
+      }
     }
+  }
   return { state: "idle", app: APP }
 }
 
 function record(session: PendingSession, id?: string): ProgramStatus {
   const title = clip(session.title, 192)
-  if (session.state === "working") return { state: "working", id, app: APP, title }
+  if (session.state !== "blocked") return { state: session.state, id, app: APP, title }
   return { state: "blocked", kind: session.kind, id, app: APP, title, message: clip(session.message, 2048) }
 }
 
