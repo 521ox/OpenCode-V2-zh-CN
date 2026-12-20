@@ -41,7 +41,9 @@ export function SidebarContext(props: { context: Plugin.Context; sessionID: stri
               </Show>
               <Show when={value().cacheHitPercent !== undefined}>
                 <text fg={theme.text.muted}>
-                  {value().coldStart ? "cold start · 0% cached" : `${value().cacheHitPercent}% cached`}
+                  {value().coldStart
+                    ? i18n.t("feature.context.coldStart")
+                    : i18n.t("feature.context.cacheHit", { percent: value().cacheHitPercent! })}
                 </text>
               </Show>
             </>

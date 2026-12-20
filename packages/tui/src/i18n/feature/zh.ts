@@ -128,6 +128,8 @@ export default {
   "feature.context.title": "上下文",
   "feature.context.tokens": "{{count}} 个 token",
   "feature.context.used": "已使用 {{percent}}%",
+  "feature.context.coldStart": "冷启动 · 缓存命中率 0%",
+  "feature.context.cacheHit": "缓存命中率 {{percent}}%",
   "feature.context.spent": "已花费 {{cost}}",
   "feature.mcp.active": "{{count}} 个已连接",
   "feature.mcp.errorOne": "{{count}} 个错误",

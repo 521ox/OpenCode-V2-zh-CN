@@ -127,6 +127,8 @@ export default {
   "feature.context.title": "Context",
   "feature.context.tokens": "{{count}} tokens",
   "feature.context.used": "{{percent}}% used",
+  "feature.context.coldStart": "cold start · 0% cached",
+  "feature.context.cacheHit": "{{percent}}% cached",
   "feature.context.spent": "{{cost}} spent",
   "feature.mcp.active": "{{count}} active",
   "feature.mcp.errorOne": "{{count}} error",

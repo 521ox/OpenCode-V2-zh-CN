@@ -3,8 +3,11 @@ import { expect, test } from "bun:test"
 import { RGBA } from "@opentui/core"
 import { testRender } from "@opentui/solid"
 import type { Context } from "@opencode/plugin/tui/context"
+import { ConfigProvider } from "../../src/config"
+import { I18nProvider } from "../../src/context/i18n"
 import { SidebarContext } from "../../src/feature-plugins/sidebar/context"
 import { TestI18n } from "../fixture/i18n"
+import { createTuiResolvedConfig } from "../fixture/tui-runtime"
 
 function context(options?: { cost?: number; tokens?: number }) {
   const color = RGBA.fromInts(200, 200, 200)
@@ -84,7 +87,7 @@ test("sidebar shows available context usage", async () => {
   }
 })
 
-test("sidebar shows cold start, warm cache hit %, and subagent spend breakdown", async () => {
+test.each(["en", "zh"] as const)("sidebar shows cache state and subagent spend in %s", async (locale) => {
   const color = RGBA.fromInts(200, 200, 200)
   const makeCtx = (opts: {
     input: number
@@ -127,53 +130,35 @@ test("sidebar shows cold start, warm cache hit %, and subagent spend breakdown",
       },
     }) as unknown as Context
 
-  // Non-caching provider (no cache pricing and zero cache tokens) must not show a false "cold start" label.
-  const noCache = await testRender(
-    () => <SidebarContext context={makeCtx({ input: 5000, cacheRead: 0, cost: 0.1, subagentCost: 0 })} sessionID="s0" />,
-    { width: 42, height: 10 },
-  )
-  try {
-    await noCache.renderOnce()
-    expect(noCache.captureCharFrame()).not.toContain("cold start")
-    expect(noCache.captureCharFrame()).not.toContain("cached")
-  } finally {
-    noCache.renderer.destroy()
+  async function render(context: Context) {
+    const app = await testRender(
+      () => (
+        <ConfigProvider config={createTuiResolvedConfig({ locale })}>
+          <I18nProvider>
+            <SidebarContext context={context} sessionID="session" />
+          </I18nProvider>
+        </ConfigProvider>
+      ),
+      { width: 42, height: 10 },
+    )
+    try {
+      await app.renderOnce()
+      return app.captureCharFrame()
+    } finally {
+      app.renderer.destroy()
+    }
   }
 
-  // Caching model on cold start (or with cacheWrite > 0) shows "cold start · 0% cached".
-  const cold = await testRender(
-    () => (
-      <SidebarContext
-        context={makeCtx({ input: 5000, cacheRead: 0, cost: 0.1, subagentCost: 0, supportsCache: true })}
-        sessionID="s1"
-      />
-    ),
-    { width: 42, height: 10 },
-  )
-  try {
-    await cold.renderOnce()
-    expect(cold.captureCharFrame()).toContain("cold start · 0% cached")
-    expect(cold.captureCharFrame()).not.toContain("subagents")
-  } finally {
-    cold.renderer.destroy()
-  }
+  const usage = { input: 5000, cacheRead: 0, cost: 0.1, subagentCost: 0 }
+  const noCache = await render(makeCtx(usage))
+  const cold = await render(makeCtx({ ...usage, supportsCache: true }))
+  const warm = await render(makeCtx({ input: 100, cacheRead: 99_900, cost: 0.12, subagentCost: 0.45 }))
 
-  const warm = await testRender(
-    () => (
-      <SidebarContext
-        context={makeCtx({ input: 100, cacheRead: 99_900, cost: 0.12, subagentCost: 0.45 })}
-        sessionID="s2"
-      />
-    ),
-    { width: 42, height: 10 },
-  )
-  try {
-    await warm.renderOnce()
-    const frame = warm.captureCharFrame()
-    expect(frame).toContain("99.9% cached")
-    expect(frame).toContain("$0.57 spent")
-    expect(frame).toContain("$0.45 subagents")
-  } finally {
-    warm.renderer.destroy()
-  }
+  expect(noCache).toContain(locale === "en" ? "$0.10 spent" : "已花费 $0.10")
+  expect(noCache).not.toMatch(/cold start|cached|冷启动|缓存/)
+  expect(cold).toContain(locale === "en" ? "cold start · 0% cached" : "冷启动 · 缓存命中率 0%")
+  expect(cold).not.toMatch(/subagents|子代理/)
+  expect(warm).toContain(locale === "en" ? "99.9% cached" : "缓存命中率 99.9%")
+  expect(warm).toContain(locale === "en" ? "$0.57 spent" : "已花费 $0.57")
+  expect(warm).toContain(locale === "en" ? "$0.45 subagents" : "子代理 $0.45")
 })
