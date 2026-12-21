@@ -4,7 +4,7 @@
 
 [English](README.md) · [功能](#功能) · [下载与校验](#下载) · [从源码构建](#从源码构建) · [贡献指南](CONTRIBUTING.md)
 
-**[下载 Windows、macOS 或 Linux 预编译包：v2.5.1-zhcn.2](https://github.com/521ox/OpenCode-V2-zh-CN/releases/tag/v2.5.1-zhcn.2)**（未签名预发布）。三个系统均提供 x64 和 ARM64 包，均由[本分支的 2.5.1 源码](https://github.com/521ox/OpenCode-V2-zh-CN/commit/8f2b232f4d60124dcdf8e1a1c2faea8e8c1322f6)构建。
+**[下载 Windows、macOS 或 Linux 预编译包：v2.6.6-zhcn.1](https://github.com/521ox/OpenCode-V2-zh-CN/releases/tag/v2.6.6-zhcn.1)**（未签名预发布）。三个系统均提供 x64 和 ARM64 包，均由[本分支的 2.6.6 源码](https://github.com/521ox/OpenCode-V2-zh-CN/commit/d113d4735cc667ce619604d0d8980ae75f4ee32d)构建。
 
 ## 功能
 
@@ -31,7 +31,7 @@
 | Linux（glibc） | x64、ARM64 | `opencode-linux-<arch>.tar.gz`  |
 | macOS          | x64、ARM64 | `opencode-darwin-<arch>.tar.gz` |
 
-**完整解压**后运行 `cli-<platform>-<arch>/bin/opencode`，Windows 使用 `opencode.exe`。这是内嵌 WebUI 的 CLI 包，**不是 Electron 桌面安装器**；不包含 Linux musl 版本。二进制未签名，macOS 包也未经公证。
+**完整解压**后运行 `cli-<platform>-<arch>/bin/opencode`，Windows 使用 `opencode.exe`。预编译包包含 Bun 版 CLI／TUI 和内嵌的 Rune Web，**不是桌面端安装器**。不包含 Linux musl 版本。二进制未签名，macOS 包也未经公证。
 
 运行前与 Release 的 `SHA256SUMS` 比对：Windows 使用 `Get-FileHash -Algorithm SHA256 <archive>`，Linux 使用 `sha256sum <archive>`，macOS 使用 `shasum -a 256 <archive>`。`release-manifest.json` 与各目标元数据记录源码、运行时和文件摘要。
 
@@ -41,7 +41,7 @@
 
 ## 从源码构建
 
-Windows x64 示例，需要 **Bun 1.4.4**、**Node 24** 及支持符号链接的 Git，在 PowerShell 中执行：
+在 Windows x64 上按以下示例从源码构建，需要 PowerShell 7、**Bun 1.4.4**、**Node 24**、支持符号链接的 Git、`rustup` 和 MSVC 构建工具。预编译包已内嵌 Rune Web，直接使用无需安装 Rust 工具链。
 
 ```powershell
 git clone -c core.symlinks=true --branch v2-custom-lite https://github.com/521ox/OpenCode-V2-zh-CN.git
@@ -78,7 +78,7 @@ PR 以 `v2-custom-lite` 为目标。每次上游同步通过检查和审查并�
 
 ## 验证限制
 
-- 必要 CI 覆盖有界的 CLI／定制源码检查和 Windows 夹具，不代表全仓库、浏览器／Electron 或六平台发布验证。当前 Windows 根 lint、Site 类型检查和 Client 重连失败记录在维护文档中。
+- PR 必需检查覆盖 CLI、分支定制功能及 Windows 测试用例，不覆盖整个仓库或浏览器和桌面端的交互操作。独立的发布流程会验证六个平台的原生包及内嵌网页资源。具体范围与限制见 [CONTRIBUTING.md](CONTRIBUTING.md)。
 - 本地合成历史验证不证明真实用户数据迁移、未完成旧状态或回滚兼容性。历史 `v2.0.15-zhcn.1` 附件仍有旧图片压缩记录兼容性问题，请查阅维护记录，不要删除会话历史来绕过。
 - 服务生命周期与重复子代理报告遵循当前上游实现；本分支不另建调度器或通知策略。
 
