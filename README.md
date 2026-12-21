@@ -6,7 +6,7 @@ This community-maintained edition of [OpenCode](https://github.com/anomalyco/ope
 
 [Features](#features) · [Download and verify](#downloads) · [Build from source](#build-from-source) · [Contribute](CONTRIBUTING.md)
 
-**[Download the CLI for Windows, macOS or Linux: v2.5.1-zhcn.2](https://github.com/521ox/OpenCode-V2-zh-CN/releases/tag/v2.5.1-zhcn.2)** (unsigned prerelease). Both x64 and ARM64 packages are available for each system, built from [this fork’s 2.5.1 source](https://github.com/521ox/OpenCode-V2-zh-CN/commit/8f2b232f4d60124dcdf8e1a1c2faea8e8c1322f6).
+**[Download the CLI for Windows, macOS or Linux: v2.6.6-zhcn.1](https://github.com/521ox/OpenCode-V2-zh-CN/releases/tag/v2.6.6-zhcn.1)** (unsigned prerelease). Both x64 and ARM64 packages are available for each system, built from [this fork’s 2.6.6 source](https://github.com/521ox/OpenCode-V2-zh-CN/commit/d113d4735cc667ce619604d0d8980ae75f4ee32d).
 
 ## Features
 
@@ -33,7 +33,7 @@ Choose the matching asset from a **`2.x-zhcn.N` [release](https://github.com/521
 | Linux (glibc) | x64, ARM64    | `opencode-linux-<arch>.tar.gz`  |
 | macOS         | x64, ARM64    | `opencode-darwin-<arch>.tar.gz` |
 
-Extract the **complete archive** and run `cli-<platform>-<arch>/bin/opencode` (`opencode.exe` on Windows). These are CLI bundles with an embedded WebUI, **not Electron Desktop installers**; Linux musl is not included. Binaries are unsigned and macOS bundles are not notarized.
+Extract the **complete archive** and run `cli-<platform>-<arch>/bin/opencode` (`opencode.exe` on Windows). These packages include the Bun CLI/TUI and embedded Rune Web, **not a desktop installer**. Linux musl is not included. Binaries are unsigned and macOS bundles are not notarized.
 
 Compare the archive digest with the release's `SHA256SUMS`: `Get-FileHash -Algorithm SHA256 <archive>` on Windows, `sha256sum <archive>` on Linux, or `shasum -a 256 <archive>` on macOS. `release-manifest.json` and per-target sidecars identify the source, runtime and digests.
 
@@ -43,7 +43,7 @@ Compare the archive digest with the release's `SHA256SUMS`: `Get-FileHash -Algor
 
 ## Build from source
 
-Windows x64 example using **Bun 1.4.4**, **Node 24** and Git with symlink support, in PowerShell:
+For this Windows x64 source build, use PowerShell 7, **Bun 1.4.4**, **Node 24**, Git with symlink support and `rustup` with the MSVC build tools. The prebuilt CLI already includes Rune Web and does not require a Rust toolchain.
 
 ```powershell
 git clone -c core.symlinks=true --branch v2-custom-lite https://github.com/521ox/OpenCode-V2-zh-CN.git
@@ -80,7 +80,7 @@ Use `v2-custom-lite` as the PR base. Upstream syncs preserve official merge ance
 
 ## Verification limits
 
-- Required CI covers scoped CLI/custom source checks and Windows fixtures, not the entire monorepo, browser/Electron or six-platform release validation. Current Windows root lint, Site typecheck and Client reconnect failures are documented in the maintenance record.
+- Required PR checks cover the CLI, fork customizations and Windows fixtures. They do not cover the whole monorepo or interactive browser and desktop use. The separate release workflow verifies the six native packages, including embedded Web assets. See [CONTRIBUTING.md](CONTRIBUTING.md) for test coverage and limitations.
 - Local synthetic-history checks do not certify real-user migration, unfinished legacy state or rollback. The historical `v2.0.15-zhcn.1` assets retain an old image-checkpoint compatibility issue; see the maintenance record rather than deleting conversation history.
 - Service lifetime and repeated subagent reports follow the current upstream owners; this fork adds no separate scheduler or notification policy.
 
