@@ -42,6 +42,26 @@ a public release. Documentation-only and other non-sync merges do not qualify.
 The dated records below describe earlier local deliveries and their evidence;
 their task-specific no-publication statements do not replace this current PR flow.
 
+## December 21 synchronization — candidate verification
+
+Issue #36 merges official `dev` at `c3bf3a76953b5cb310bc3b516def2c6f5fd74e7a`
+into `df135b9b5479fe4bec6d7a5d13cce56f07142e33`. The source is 2.6.6 with
+Bun 1.4.4. Recheck the proposed `2.6.6-zhcn.1` identity before dispatch.
+
+The manual workflow builds Rune Web once on Linux at the dispatched SHA.
+It packs the entire output tree, including hidden entries, and passes its
+SHA-256 separately to the six native jobs. Each verifies the archive before
+extraction and sets `OPENCODE_WEB_DIR` only for compilation. Service smoke
+checks the embedded shell, entry module, revalidation, JS glue and Wasm.
+The fork omits the official desktop builders, release and Nix bot. The two
+required checks keep their names and use the current TypeScript workspaces.
+
+For local builds, run `pwsh scripts/web.ps1 -NoServe` in `packages/desktop`
+with the repository Rust toolchain, `wasm32-unknown-unknown` and the
+`wasm-bindgen-cli` version matching its Cargo.lock, or set `OPENCODE_WEB_DIR`
+to the complete bundle built from that revision. The parent integration owner
+verifies the compiled candidate, populated database upgrade and release.
+
 ## December 13 synchronization — candidate verification
 
 Issue #30 freezes OpenCode 2.5.1 at `ad91cbe50770a0aea3f6aa30b9833541f0c968b3`,

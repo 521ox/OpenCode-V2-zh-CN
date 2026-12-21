@@ -1,4 +1,10 @@
 export default {
+  "session.imageJob": "Image",
+  "session.videoJob": "Video",
+  "session.jobs": "Jobs",
+  "session.noMatchesYet": "No matches yet…",
+  "session.toggleCompaction": "Toggle compaction summary",
+  "session.hit": "Hit",
   "session.todos": "Todos",
   "session.todos.updating": "Updating todos…",
   "session.todos.failed": "Todo update failed",

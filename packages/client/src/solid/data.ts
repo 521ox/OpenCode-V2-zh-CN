@@ -1581,15 +1581,6 @@ export function createData(config: CreateDataInput) {
           const ref = JSON.parse(key) as [string, string | null]
           refreshCatalog(type, { directory: ref[0], workspaceID: ref[1] ?? undefined })
         })
-      // The catalog's kill switch is global too: it changes the flags every Location reports, so each resyncs them.
-      if (type === "experimental.models-dev.killed")
-        Object.entries(store.location).forEach(([key, data]) => {
-          if (data.flags === undefined || dormantFlags.has(key)) return
-          const ref = JSON.parse(key) as [string, string | null]
-          const location = { directory: ref[0], workspaceID: ref[1] ?? undefined }
-          flags.invalidate(location)
-          refresh(() => flags.sync(location))
-        })
       return
     }
     const location = event.location
@@ -2351,6 +2342,8 @@ export function createData(config: CreateDataInput) {
             const started = deletionEpoch
             const list = await api().permission.list({ sessionID }).catch(evictMissing)
             if ((deletedAt.get(sessionID) ?? 0) > started) return
+            // Most synced sessions have nothing pending; storing an empty list still wakes every family reader.
+            if (list.length === 0 && !store.session.permission[sessionID]?.length) return
             setStore("session", "permission", sessionID, list)
           })
         },
@@ -2401,6 +2394,7 @@ export function createData(config: CreateDataInput) {
             const started = deletionEpoch
             const list = await api().session.form.list({ sessionID }).catch(evictMissing)
             if ((deletedAt.get(sessionID) ?? 0) > started) return
+            if (list.length === 0 && !store.session.form[sessionID]?.length) return
             setStore("session", "form", sessionID, list)
           })
         },

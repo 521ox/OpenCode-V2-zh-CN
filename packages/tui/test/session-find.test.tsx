@@ -195,7 +195,7 @@ test.each(["en", "zh"] as const)("Find renders and navigates matches in %s", asy
       type: "compaction",
       status: "completed",
       reason: "manual",
-      summary: "The haystack was summarized.",
+      summary: "The haystack was summarized, **foo**bar.",
       time: { created: 6 },
     },
     ...filler,
@@ -205,7 +205,12 @@ test.each(["en", "zh"] as const)("Find renders and navigates matches in %s", asy
     width: 100,
     height: 30,
     args: { sessionID },
-    config: { locale, animations: false, tabs: { mode: "off" }, experimental: { "session-find": true } },
+    config: {
+      locale,
+      animations: false,
+      tabs: { mode: "off" },
+      experimental: { "session-find": true, compaction_fold: true },
+    },
     fetch: async (url) => {
       if (url.pathname === `/api/session/${sessionID}`)
         return json({
@@ -349,12 +354,18 @@ test.each(["en", "zh"] as const)("Find renders and navigates matches in %s", asy
   await waitForHighlightedFrame(app, (frame) => frame.includes("Find · 1 of 2") && painted("typescript").length === 2)
   app.mockInput.pressEscape()
   await app.waitForFrame((frame) => frame.includes("Demo Model"))
+  // A folded summary counts what it would show, and opens only while it holds the current match.
   await search("foobar")
-  await app.waitForFrame((frame) => frame.includes("Find · 1 of 1"))
+  await app.waitForFrame((frame) => frame.includes("Find · 1 of 2") && frame.includes("+ Compaction · 1 match"))
   await waitForHighlightedFrame(app, () => currentOn("foobar")[0] === "We use typescript, foobar.")
+  app.mockInput.pressEnter()
+  await app.waitForFrame((frame) => frame.includes("Find · 2 of 2") && frame.includes("− Compaction ─"))
+  await app.waitFor(() => painted("foobar").length === 2)
+  app.mockInput.pressEnter()
+  await app.waitForFrame((frame) => frame.includes("Find · 1 of 2") && frame.includes("+ Compaction · 1 match"))
   app.mockInput.pressEscape()
   await app.waitForFrame((frame) => frame.includes("Demo Model"))
   await search("haystack")
   await app.waitForFrame((frame) => frame.includes("Find · 1 of 1"))
-  await waitForHighlightedFrame(app, () => currentOn("haystack")[0] === "The haystack was summarized.")
+  await waitForHighlightedFrame(app, () => currentOn("haystack")[0] === "The haystack was summarized, foobar.")
 })

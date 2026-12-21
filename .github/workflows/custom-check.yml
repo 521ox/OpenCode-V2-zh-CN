@@ -16,7 +16,6 @@ concurrency:
 
 env:
   HUSKY: "0"
-  ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
 
 jobs:
   source:
@@ -40,9 +39,9 @@ jobs:
           install-flags: --linker hoisted
       - name: Repository lint
         run: bun run lint
-      - name: CLI and embedded WebUI typechecks
+      - name: CLI and shared UI typechecks
         run: |
-          for package in ai schema core protocol client server plugin app gui-plugins session-ui codemode tui cli; do
+          for package in ai schema core protocol client server plugin ui codemode tui cli; do
             bun run --cwd "packages/$package" typecheck:tsc
           done
       - name: Complete release artifact and manifest suites
@@ -51,6 +50,8 @@ jobs:
           bun --no-env-file run test
           test/release-artifact.test.ts
           test/release-manifest.test.ts
+          test/app-archive.test.ts
+          test/service-smoke.test.ts
 
   windows:
     name: custom-windows

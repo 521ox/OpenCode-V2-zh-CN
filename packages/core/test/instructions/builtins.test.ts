@@ -50,11 +50,12 @@ describe("InstructionBuiltIns", () => {
           `  Workspace root folder: ${projectDirectory}`,
           "  Is directory a git repo: yes",
           `  Platform: ${process.platform}`,
-          `  Prefer ${temporary} over generic system temporary directories such as /tmp; it is pre-created and approved for external access.`,
           "  Create only temporary artifacts needed for the task. When verification or the task ends, remove your own task-created temporary scripts, test data, private environments, redundant caches, and intermediate builds that are no longer needed, within existing permissions.",
           "  Put deliverables in the agreed location. Retain only the minimal still-needed failure or recovery evidence, and report retained temporary paths and why they are needed.",
           "  Never delete the whole temporary root, other people's or user files, shared caches, or anything still used by background processes. If ownership or activity is uncertain, do not delete; report the paths and uncertainty.",
           "</env>",
+          "",
+          `Prefer ${temporary} over generic system temporary directories such as /tmp; it is pre-created and approved for external access.`,
         ].join("\n"),
       )
     }),
@@ -67,6 +68,7 @@ describe("InstructionBuiltIns", () => {
       const instructions = yield* context.load()
       const previous = state({
         "core/environment": "<env>\n  Working directory: /previous\n</env>",
+        "core/temp-dir": temporary,
         "core/date": localDate(timestamp),
       })
       const refreshed = yield* readUpdate(instructions, previous)
@@ -82,6 +84,35 @@ describe("InstructionBuiltIns", () => {
       const repeated = yield* readUpdate(yield* context.load(), refreshed)
       expect(repeated.changed).toBe(false)
       expect(repeated.text).toBe("")
+    }),
+  )
+
+  it.effect("omits and removes the server temporary directory when running on a paired machine", () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(timestamp)
+      const context = yield* InstructionBuiltIns.Service
+
+      const remote = yield* readInitial(yield* context.load({ cwd: { path: "gpu:/work/app", machine: "gpu" } }))
+      expect(remote.values["core/temp-dir"]).toBeUndefined()
+      expect(remote.text).not.toContain(temporary)
+
+      const local = yield* readInitial(yield* context.load())
+      expect(local.values["core/temp-dir"]).toBe(temporary)
+
+      const movedToRemote = yield* readUpdate(
+        yield* context.load({ cwd: { path: "gpu:/work/app", machine: "gpu" } }),
+        local,
+      )
+      expect(movedToRemote.values["core/temp-dir"]).toBeUndefined()
+      expect(movedToRemote.text).toContain(
+        `The server temporary directory ${temporary} no longer applies while running on another machine.`,
+      )
+
+      const movedBack = yield* readUpdate(yield* context.load(), movedToRemote)
+      expect(movedBack.values["core/temp-dir"]).toBe(temporary)
+      expect(movedBack.text).toContain(
+        `Prefer ${temporary} over generic system temporary directories such as /tmp; it is pre-created and approved for external access.`,
+      )
     }),
   )
 

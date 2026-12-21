@@ -37,14 +37,26 @@ To test a development TUI against your installed OpenCode V2 background service 
 bun run dev:live [directory]
 ```
 
-For web development, run the backend and app in separate terminals. Other interfaces have root scripts:
+Other interfaces have root scripts (run the backend alongside the client in separate terminals when developing against a local server):
 
 ```bash
 bun dev serve --port 4096
-bun run dev:web
 bun run dev:desktop
 bun run dev:site
 ```
+
+For **OpenCode (Rune)** in `packages/desktop`, always run Cargo and `scripts/*` commands with `packages/desktop` as the working directory — never pass `--manifest-path packages/desktop/Cargo.toml` from the monorepo root:
+
+```bash
+# Fast native desktop iteration (macOS / Linux)
+cd packages/desktop && scripts/dev-fast.sh
+# Fast native desktop iteration (Windows PowerShell)
+cd packages/desktop && pwsh scripts/dev-fast.ps1
+# WebGPU browser app (wasm32)
+cd packages/desktop && pwsh scripts/web.ps1
+```
+
+When compiling `packages/cli` (`cd packages/cli && bun run build` or `bun run build:node`), the build embeds the Rune Web bundle from `packages/desktop/target/web` (`index.html`, `boot.js`, `app.js`, `app_bg.wasm`). Build it first with `cd packages/desktop && pwsh scripts/web.ps1 -NoServe` (or point `OPENCODE_WEB_DIR` at a prebuilt bundle), or pass `--skip-web-ui` (`bun run script/build.ts --single --skip-web-ui`) for a headless CLI binary without embedded web UI assets.
 
 ### Packages
 
@@ -55,8 +67,7 @@ bun run dev:site
 - `packages/client`: generated TypeScript clients
 - `packages/cli`: command-line entrypoint and service lifecycle
 - `packages/tui`: terminal interface
-- `packages/app`: shared web interface
-- `packages/desktop`: Electron desktop application
+- `packages/desktop`: OpenCode (Rune) native desktop and WebGPU browser workspace (Rust)
 - `packages/plugin`: plugin API
 
 ### Verification
@@ -69,7 +80,7 @@ bun run test
 bun typecheck
 ```
 
-Follow package-specific instructions in nearby `AGENTS.md` files. After changing the public Protocol or Server `HttpApi`, run `bun run generate` from `packages/client`; never edit generated client files directly.
+Follow package-specific instructions in nearby `AGENTS.md` files. Note that `packages/desktop` (OpenCode Rune) has no automated tests by policy; verify changes there by running the app and `cd packages/desktop && scripts/guardrails.sh` (or `pwsh scripts/guardrails.ps1` on Windows) — see [`packages/desktop/AGENTS.md`](./packages/desktop/AGENTS.md). After changing the public Protocol or Server `HttpApi`, run `bun run generate` from `packages/client`; never edit generated client files directly.
 
 Follow the repository [style guide](./AGENTS.md).
 
@@ -90,7 +101,7 @@ Use merge commits for upstream synchronization to preserve official ancestry. Af
 
 `custom-check.yml` runs on every PR to `v2-custom-lite` (including drafts and documentation-only changes), pushes to that branch, and manual dispatch. Stable required check names are:
 
-- **`custom-source`**: GitHub-hosted Ubuntu; actionlint for the fork check/release workflows, repository lint, canonical `typecheck:tsc` for AI, Schema, Core, Protocol, Client, Server, Plugin, App, GUI plugins, Session UI, Codemode, TUI and CLI, and the complete release-artifact/release-manifest suites (with their existing platform conditions). Running those suites on Linux matches the manual release preflight. Package checks run directly without Turbo or remote-cache credentials.
+- **`custom-source`**: GitHub-hosted Ubuntu; actionlint for the fork check/release workflows, repository lint, canonical `typecheck:tsc` for AI, Schema, Core, Protocol, Client, Server, Plugin, UI, Codemode, TUI and CLI, and the complete release-artifact/release-manifest suites (with their existing platform conditions). Running those suites on Linux matches the manual release preflight. Package checks run directly without Turbo or remote-cache credentials.
 - **`custom-windows`**: GitHub-hosted Windows; existing CLI localization and smoke-helper fixtures, native direct-execution and environment-tool catalog fixtures, plus three explicitly selected release-artifact tests: Windows extraction-tool selection, rejection of invalid SystemRoot, and the ASCII archive/PATH-priority regression. This focused selection is not a passing full Windows archive suite. These are source tests, not a compiled service or release build.
 
 The initial Windows gate on [run 40645176941](https://github.com/521ox/OpenCode-V2-zh-CN/actions/runs/40645176941) failed both full-tree ZIP/TAR roundtrips containing `你好.txt` with system bsdtar/libarchive 3.8.9 on en-US Windows. This is consistent with [libarchive #3063](https://github.com/libarchive/libarchive/issues/3063), but the exact shared root cause is not proven. Windows Unicode archive compatibility remains unresolved under [issue #2](https://github.com/521ox/OpenCode-V2-zh-CN/issues/2). The owner accepted the above platform split for the new PR baseline; Linux success does not establish Windows Unicode archive success. The manual six-platform release workflow and its native archive verification remain unchanged.
@@ -123,7 +134,7 @@ Examples:
 
 - `docs: update contributing guide`
 - `fix(tui): restore scroll position`
-- `feat(app): add workspace search`
+- `feat(desktop): add workspace search`
 
 ## Issues
 

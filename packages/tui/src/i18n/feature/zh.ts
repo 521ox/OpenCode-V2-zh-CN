@@ -1,6 +1,13 @@
 import type en from "./en"
 
 export default {
+  "feature.programStatus.error": "{{count}} 个会话失败",
+  "feature.programStatus.done": "{{count}} 个会话已完成",
+  "feature.context.subagents": "子代理 {{cost}}",
+  "feature.prompt.imageOne": "{{count}} 张图片",
+  "feature.prompt.images": "{{count}} 张图片",
+  "feature.prompt.videoOne": "{{count}} 个视频",
+  "feature.prompt.videos": "{{count}} 个视频",
   "feature.sidebar.limit": "额度",
   "feature.sidebar.todo": "待办",
   "feature.sidebar.todoRemaining": "（剩余 {{count}} 项）",
@@ -121,6 +128,8 @@ export default {
   "feature.context.title": "上下文",
   "feature.context.tokens": "{{count}} 个 token",
   "feature.context.used": "已使用 {{percent}}%",
+  "feature.context.coldStart": "冷启动 · 缓存命中率 0%",
+  "feature.context.cacheHit": "缓存命中率 {{percent}}%",
   "feature.context.spent": "已花费 {{cost}}",
   "feature.mcp.active": "{{count}} 个已连接",
   "feature.mcp.errorOne": "{{count}} 个错误",

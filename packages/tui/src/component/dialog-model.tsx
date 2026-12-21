@@ -16,9 +16,8 @@ import { useNewDesigns } from "../config"
 import { DialogFreeModels } from "./dialog-model-free"
 import { FavoriteMarker, isFreeModel, prioritizeFavorites, sortModelOptions } from "./model-options"
 import { Spinner } from "./spinner"
-import { balanceTwins, goFirst } from "@opencode/util/go-models"
 
-const signInDefaults = new Map([["google-ai-plan", { modelID: "gemini-4-hydrogen", variant: "high" }]])
+const signInDefaults = new Map([["google-ai-plan", { modelID: "gemini-helium", variant: "high" }]])
 
 /** After a sign-in: selects the provider's recommended model, or lists the models the integration just connected. */
 export function openAfterSignIn(
@@ -99,35 +98,32 @@ function DialogConnectedModels(props: {
   }
   // OpenCode's own free models get their own group at the end of the list instead of joining "OpenCode".
   const freeGroup = (model: ModelInfo) =>
-    newDesigns() && !props.integrationID && model.providerID === "opencode" && isFreeModel(model)
+    newDesigns() && !integrationID() && model.providerID === "opencode" && isFreeModel(model)
 
   const connected = useConnected()
   const providers = createMemo(
     () => new Map((data.location.provider.list(location.ref) ?? []).map((item) => [item.id, item])),
   )
   const models = createMemo(() => data.location.model.list(location.ref) ?? [])
-  // With Go connected, OpenCode's pay-as-you-go copy of a Go model says that it bills the balance.
-  const balance = createMemo(() =>
-    balanceTwins(
-      models()
-        .filter((model) => model.status !== "deprecated")
-        .map((model) => ({ providerID: model.providerID, modelID: model.id, free: isFreeModel(model) })),
-    ),
-  )
-  const billsBalance = (model: ModelInfo) => model.providerID === "opencode" && balance().has(model.id)
-  const withBalance = (text: string | undefined, model: ModelInfo) =>
-    billsBalance(model) ? t("main.model.usesBalance", { label: text || t("main.model.payAsYouGo") }) : text
-
-  const showExtra = createMemo(() => connected() && !props.integrationID)
 
   // Right after a sign-in, some providers are still discovering their models, such as a LiteLLM proxy's deployments,
-  // so an empty list says it is loading for a while before saying it is empty.
+  // so an empty list says it is loading for a while before saying it is empty. A gateway such as LiteLLM adds its
+  // provider only once it has discovered them, so an integration still without one by then, such as a web search
+  // key, lists every model instead.
   const renderer = useRenderer()
   const [discovering, setDiscovering] = createSignal(props.integrationID !== undefined)
+  const [integrationID, setIntegrationID] = createSignal(props.integrationID)
   if (props.integrationID) {
-    const timer = renderer.clock.setTimeout(() => setDiscovering(false), 10_000)
+    const id = props.integrationID
+    const timer = renderer.clock.setTimeout(() => {
+      setDiscovering(false)
+      if (![...providers().values()].some((provider) => provider.integrationID === id || provider.id === id))
+        setIntegrationID(undefined)
+    }, 10_000)
     onCleanup(() => renderer.clock.clearTimeout(timer))
   }
+
+  const showExtra = createMemo(() => connected() && !integrationID())
 
   // Built apart from the query so that typing reuses the same options and the list keeps its rows instead of
   // rebuilding one per model on every key.
@@ -137,9 +133,9 @@ function DialogConnectedModels(props: {
         .filter((model) => model.status !== "deprecated")
         .filter(
           (model) =>
-            !props.integrationID ||
-            model.providerID === props.integrationID ||
-            providers().get(model.providerID)?.integrationID === props.integrationID,
+            !integrationID() ||
+            model.providerID === integrationID() ||
+            providers().get(model.providerID)?.integrationID === integrationID(),
         )
         .map((model) => {
           const provider = providers().get(model.providerID)
@@ -151,7 +147,7 @@ function DialogConnectedModels(props: {
             providerName: provider?.name ?? model.providerID,
             title: model.name,
             releaseDate: model.time.released,
-            description: withBalance(newDesigns() ? undefined : favorite ? t("main.model.favorite") : undefined, model),
+            description: newDesigns() ? undefined : favorite ? t("main.model.favorite") : undefined,
             category: connected()
               ? freeGroup(model)
                 ? t("main.model.free")
@@ -160,7 +156,7 @@ function DialogConnectedModels(props: {
             footer: trailing(model, favorite),
             // Search results name the provider inline. The trailing slot keeps the favorite marker instead of
             // falling back to the provider name.
-            searchDescription: newDesigns() ? withBalance(provider?.name ?? model.providerID, model) : undefined,
+            searchDescription: newDesigns() ? (provider?.name ?? model.providerID) : undefined,
             searchFooter: newDesigns() ? (trailing(model, favorite) ?? "") : undefined,
             free: isFreeModel(model),
             onSelect() {
@@ -177,10 +173,7 @@ function DialogConnectedModels(props: {
     if (needle)
       return prioritizeFavorites(
         sortModelOptions(
-          goFirst(
-            fuzzysort.go(needle, modelOptions(), { keys: ["title", "category"] }).map((item) => item.obj),
-            (option) => option.value,
-          ),
+          fuzzysort.go(needle, modelOptions(), { keys: ["title", "category"] }).map((item) => item.obj),
           false,
         ),
         favoritePriority,
@@ -202,7 +195,7 @@ function DialogConnectedModels(props: {
             value: { providerID: model.providerID, modelID: model.id },
             title: model.name,
             releaseDate: model.time.released,
-            description: withBalance(provider?.name ?? model.providerID, model),
+            description: provider?.name ?? model.providerID,
             category,
             footer: trailing(model, isFavorite(item)),
             onSelect: () => {
@@ -213,12 +206,9 @@ function DialogConnectedModels(props: {
       })
     }
 
-    const favoriteOptions = toOptions(
-      goFirst(favorites, (item) => item),
-      t("main.favorites"),
-    )
+    const favoriteOptions = toOptions(favorites, t("main.favorites"))
     const recentOptions = toOptions(
-      goFirst(recents, (item) => item).filter(
+      recents.filter(
         (item) => !favorites.some((fav) => fav.providerID === item.providerID && fav.modelID === item.modelID),
       ),
       t("main.recent"),
@@ -247,8 +237,8 @@ function DialogConnectedModels(props: {
 
   const title = createMemo(
     () =>
-      (props.integrationID &&
-        data.location.integration.list(location.ref)?.find((item) => item.id === props.integrationID)?.name) ||
+      (integrationID() &&
+        data.location.integration.list(location.ref)?.find((item) => item.id === integrationID())?.name) ||
       t("main.model.select"),
   )
 

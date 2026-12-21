@@ -22,7 +22,7 @@ test.each([false, true])("merged registry upgrades existing history (rules alrea
       )
       yield* db.run(sql`INSERT INTO session_v2 VALUES
         ('ses_root', NULL, 'project', '/moved', 'keep', 11), ('ses_child', 'ses_root', 'project', '/child', 'child-keep', 22)`)
-      yield* db.run(sql`CREATE TABLE session_inbox (id text PRIMARY KEY)`)
+      yield* db.run(sql`CREATE TABLE session_inbox (id text PRIMARY KEY, session_id text NOT NULL)`)
       yield* db.run(sql`CREATE TABLE event (aggregate_id text, seq integer, type text, data text)`)
       const creation = JSON.stringify({ sessionID: "ses_root", location: { directory: "/created" } })
       yield* db.run(sql`INSERT INTO event VALUES ('ses_root', 0, 'session.created.1', ${creation})`)
@@ -67,6 +67,8 @@ test.each([false, true])("merged registry upgrades existing history (rules alrea
         "20261209143635_add_env_secret",
         "20261209191917_session_media_blobs",
         "20261210063519_automation_timeout",
+        "20261211112203_session_asset",
+        "20261218030000_session_doorbell",
       ])
       yield* DatabaseMigration.apply(db)
       expect(yield* db.get(sql`SELECT time_active FROM project`)).toEqual({ time_active: 456 })
@@ -81,6 +83,7 @@ test.each([false, true])("merged registry upgrades existing history (rules alrea
           directory: "/child",
           permission: "child-keep",
           start_directory: null,
+          doorbell: 0,
           time_busy: null,
           time_updated: 22,
         },
@@ -91,6 +94,7 @@ test.each([false, true])("merged registry upgrades existing history (rules alrea
           directory: "/moved",
           permission: "keep",
           start_directory: applied ? "/persisted-root" : "/created",
+          doorbell: 0,
           time_busy: null,
           time_updated: 11,
         },

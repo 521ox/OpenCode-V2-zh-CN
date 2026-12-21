@@ -541,6 +541,38 @@ export async function verifyWebUi(base: string) {
     !(await asset.text()).trim()
   )
     throw new Error("Missing embedded WebUI module")
+  const etag = asset.headers.get("etag")
+  if (
+    !body.includes("<html") ||
+    !html.headers.get("etag") ||
+    html.headers.get("cache-control") !== "no-cache" ||
+    !etag ||
+    asset.headers.get("cache-control") !== "no-cache"
+  )
+    throw new Error("Missing embedded WebUI cache headers")
+  const revalidated = await fetch(url, { headers: { "if-none-match": etag }, signal: AbortSignal.timeout(5_000) })
+  if (revalidated.status !== 304) throw new Error("WebUI entry did not revalidate")
+
+  const appJs = await fetch(new URL("app.js", base), { signal: AbortSignal.timeout(5_000) })
+  if (
+    appJs.status !== 200 ||
+    !(appJs.headers.get("content-type") ?? "").includes("javascript") ||
+    (await appJs.text()).length === 0
+  )
+    throw new Error("Compiled service did not serve app.js")
+
+  const wasm = await fetch(new URL("app_bg.wasm", base), { signal: AbortSignal.timeout(5_000) })
+  const wasmBytes = new Uint8Array(await wasm.arrayBuffer())
+  if (
+    wasm.status !== 200 ||
+    !(wasm.headers.get("content-type") ?? "").includes("application/wasm") ||
+    wasmBytes.length < 4 ||
+    wasmBytes[0] !== 0x00 ||
+    wasmBytes[1] !== 0x61 ||
+    wasmBytes[2] !== 0x73 ||
+    wasmBytes[3] !== 0x6d
+  )
+    throw new Error("Compiled service did not serve a valid app_bg.wasm")
 }
 
 export async function cleanExit(
